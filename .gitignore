@@ -15,8 +15,7 @@ node_modules/
 /.idea/
 /.ilo.rc
 /.claude/settings.local.json
-# Unanchored, so it reaches every sub-project's tree too — worker/ installs its own.
-node_modules/
+/node_modules/
 /.react-router/
 /build/
 /coverage/
