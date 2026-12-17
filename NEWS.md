@@ -19,6 +19,12 @@ link, and the MIDI and MusicXML downloads still carry all of it.
 characters the extra text used to vanish quietly on save. The fields now stop taking
 text at that length, so what you see is what your students get.
 
+**Restart during a sight-read starts a clean cold read.** Pressing Restart partway
+through a sight-read kept the old run listening while you studied the piece again,
+so notes you tried out then could finish it, record a short run in its place and
+leave the real read that followed unscored. The old run now stops the moment you
+press Restart, and the read after the countdown is the one that counts.
+
 ## 17 November 2026
 
 **A rhythm round always has something to clap.** At the levels where rests sit beside
