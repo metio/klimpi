@@ -22,6 +22,10 @@ export const LATEST_RELEASES: Release[] = [
                 twip: true,
             },
             {
+                body: "**Restart during a sight-read starts a clean cold read.** Pressing Restart partway\nthrough a sight-read kept the old run listening while you studied the piece again,\nso notes you tried out then could finish it, record a short run in its place and\nleave the real read that followed unscored. The old run now stops the moment you\npress Restart, and the read after the countdown is the one that counts.",
+                twip: true,
+            },
+            {
                 body: "**When your device is too full to save, Klimpi says so.** Shelving a piece in a\nreview, finishing an ear drill and tuning the microphone used to report success even\nwhen the browser kept nothing. They now tell you it wasn't saved, and a shelved piece\nstays in your review until it really is. A backup file that can no longer be read\nwhen you restore it now says so too, instead of nothing happening.",
                 twip: true,
             },
