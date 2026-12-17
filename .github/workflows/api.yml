@@ -50,6 +50,9 @@ concurrency:
 jobs:
     deploy:
         name: deploy
+        # A manual run can be started from any branch. Preview is a Worker of its own and
+        # may come from one; production runs only what main holds.
+        if: github.event.inputs.environment != 'production' || github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         timeout-minutes: 30
         steps:
