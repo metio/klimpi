@@ -8,6 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 17 December 2026
+
+**When your device is too full to save, Klimpi says so.** Shelving a piece in a
+review, finishing an ear drill and tuning the microphone used to report success even
+when the browser kept nothing. They now tell you it wasn't saved, and a shelved piece
+stays in your review until it really is. A backup file that can no longer be read
+when you restore it now says so too, instead of nothing happening.
+
 ## 17 November 2026
 
 **A rhythm round always has something to clap.** At the levels where rests sit beside
