@@ -557,6 +557,7 @@
     "compose_replace_yes": "Zëvendëso",
     "compose_share": "Kopjo lidhjen për ndarje",
     "compose_copied": "U kopjua!",
+    "compose_share_too_long": "Ky regjistrim është shumë i gjatë për një lidhje ndarjeje. Shkarkoje si MIDI ose MusicXML.",
     "compose_download_midi": "Shkarko MIDI",
     "compose_download_musicxml": "Shkarko MusicXML",
     "compose_note_count": [

@@ -544,6 +544,7 @@
     "compose_replace_yes": "대체",
     "compose_share": "공유 링크 복사",
     "compose_copied": "복사됨!",
+    "compose_share_too_long": "이 테이크는 공유 링크로 만들기에 너무 깁니다. 대신 MIDI나 MusicXML로 내려받으세요.",
     "compose_download_midi": "MIDI 내려받기",
     "compose_download_musicxml": "MusicXML 내려받기",
     "compose_note_count": [
