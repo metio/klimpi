@@ -8,6 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 17 December 2026
+
+**A piece we fix reaches you too.** When a score had a note below the keyboard, we
+corrected it, but a device that had opened the piece before kept the broken copy for
+good. A piece now checks for a newer copy each time you open it, and one you have
+opened still opens with no connection. Klimpi's offline copy also stops growing with
+every update: it keeps what the current version uses and lets the rest go.
+
 ## 17 November 2026
 
 **A rhythm round always has something to clap.** At the levels where rests sit beside
