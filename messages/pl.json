@@ -584,6 +584,7 @@
     "compose_replace_yes": "Zastąp",
     "compose_share": "Kopiuj link do udostępnienia",
     "compose_copied": "Skopiowano!",
+    "compose_share_too_long": "To nagranie jest za długie na link do udostępnienia. Pobierz je jako MIDI lub MusicXML.",
     "compose_download_midi": "Pobierz MIDI",
     "compose_download_musicxml": "Pobierz MusicXML",
     "compose_note_count": [

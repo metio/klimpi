@@ -558,6 +558,7 @@
     "compose_replace_yes": "Αντικατάσταση",
     "compose_share": "Αντιγραφή συνδέσμου κοινοποίησης",
     "compose_copied": "Αντιγράφηκε!",
+    "compose_share_too_long": "Αυτή η ηχογράφηση είναι πολύ μεγάλη για σύνδεσμο κοινοποίησης. Κατέβασέ την ως MIDI ή MusicXML.",
     "compose_download_midi": "Λήψη MIDI",
     "compose_download_musicxml": "Λήψη MusicXML",
     "compose_note_count": [

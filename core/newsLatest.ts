@@ -14,6 +14,14 @@ export const LATEST_RELEASES: Release[] = [
         label: null,
         entries: [
             {
+                body: "**A take too long for a link says so instead of sending an empty one.** A very long\nimprovisation on Compose made a share link the page could not open again, so a friend\nwho followed it saw an empty staff. Compose now tells you the take is too long for a\nlink, and the MIDI and MusicXML downloads still carry all of it.",
+                twip: true,
+            },
+            {
+                body: "**An assignment's name and step notes stop where saving would cut them.** Past 200\ncharacters the extra text used to vanish quietly on save. The fields now stop taking\ntext at that length, so what you see is what your students get.",
+                twip: true,
+            },
+            {
                 body: "**When your device is too full to save, Klimpi says so.** Shelving a piece in a\nreview, finishing an ear drill and tuning the microphone used to report success even\nwhen the browser kept nothing. They now tell you it wasn't saved, and a shelved piece\nstays in your review until it really is. A backup file that can no longer be read\nwhen you restore it now says so too, instead of nothing happening.",
                 twip: true,
             },

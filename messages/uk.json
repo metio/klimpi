@@ -584,6 +584,7 @@
     "compose_replace_yes": "Замінити",
     "compose_share": "Копіювати посилання",
     "compose_copied": "Скопійовано!",
+    "compose_share_too_long": "Цей запис задовгий для посилання. Завантажте його як MIDI або MusicXML.",
     "compose_download_midi": "Завантажити MIDI",
     "compose_download_musicxml": "Завантажити MusicXML",
     "compose_note_count": [

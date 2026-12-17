@@ -545,6 +545,7 @@
     "compose_replace_yes": "置き換える",
     "compose_share": "共有リンクをコピー",
     "compose_copied": "コピーしました！",
+    "compose_share_too_long": "このテイクは長すぎて共有リンクにできません。代わりにMIDIかMusicXMLでダウンロードしてください。",
     "compose_download_midi": "MIDIをダウンロード",
     "compose_download_musicxml": "MusicXMLをダウンロード",
     "compose_note_count": [

@@ -558,6 +558,7 @@
     "compose_replace_yes": "Csere",
     "compose_share": "Megosztási link másolása",
     "compose_copied": "Másolva!",
+    "compose_share_too_long": "Ez a felvétel túl hosszú egy megosztási linkhez. Töltsd le inkább MIDI vagy MusicXML formátumban.",
     "compose_download_midi": "MIDI letöltése",
     "compose_download_musicxml": "MusicXML letöltése",
     "compose_note_count": [

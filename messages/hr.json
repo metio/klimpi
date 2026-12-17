@@ -571,6 +571,7 @@
     "compose_replace_yes": "Zamijeni",
     "compose_share": "Kopiraj poveznicu za dijeljenje",
     "compose_copied": "Kopirano!",
+    "compose_share_too_long": "Ova snimka je preduga za poveznicu za dijeljenje. Preuzmi je kao MIDI ili MusicXML.",
     "compose_download_midi": "Preuzmi MIDI",
     "compose_download_musicxml": "Preuzmi MusicXML",
     "compose_note_count": [

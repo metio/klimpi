@@ -571,6 +571,7 @@
     "compose_replace_yes": "Înlocuiește",
     "compose_share": "Copiază linkul de distribuire",
     "compose_copied": "Copiat!",
+    "compose_share_too_long": "Această înregistrare este prea lungă pentru un link de distribuire. Descarc-o ca MIDI sau MusicXML.",
     "compose_download_midi": "Descarcă MIDI",
     "compose_download_musicxml": "Descarcă MusicXML",
     "compose_note_count": [

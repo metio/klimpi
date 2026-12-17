@@ -558,6 +558,7 @@
     "compose_replace_yes": "Erstatt",
     "compose_share": "Kopier delingslenke",
     "compose_copied": "Kopiert!",
+    "compose_share_too_long": "Dette opptaket er for langt for en delingslenke. Last det ned som MIDI eller MusicXML i stedet.",
     "compose_download_midi": "Last ned MIDI",
     "compose_download_musicxml": "Last ned MusicXML",
     "compose_note_count": [

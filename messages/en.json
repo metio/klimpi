@@ -691,6 +691,7 @@
     "compose_replace_yes": "Replace",
     "compose_share": "Copy share link",
     "compose_copied": "Copied!",
+    "compose_share_too_long": "This take is too long for a share link. Download it as MIDI or MusicXML instead.",
     "compose_download_midi": "Download MIDI",
     "compose_download_musicxml": "Download MusicXML",
     "compose_note_count": [

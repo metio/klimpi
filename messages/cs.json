@@ -584,6 +584,7 @@
     "compose_replace_yes": "Nahradit",
     "compose_share": "Kopírovat odkaz ke sdílení",
     "compose_copied": "Zkopírováno!",
+    "compose_share_too_long": "Tato nahrávka je na odkaz ke sdílení příliš dlouhá. Stáhněte si ji jako MIDI nebo MusicXML.",
     "compose_download_midi": "Stáhnout MIDI",
     "compose_download_musicxml": "Stáhnout MusicXML",
     "compose_note_count": [

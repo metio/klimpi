@@ -10,6 +10,15 @@ it's ready. This is what's changed, newest first, in plain terms.
 
 ## 17 December 2026
 
+**A take too long for a link says so instead of sending an empty one.** A very long
+improvisation on Compose made a share link the page could not open again, so a friend
+who followed it saw an empty staff. Compose now tells you the take is too long for a
+link, and the MIDI and MusicXML downloads still carry all of it.
+
+**An assignment's name and step notes stop where saving would cut them.** Past 200
+characters the extra text used to vanish quietly on save. The fields now stop taking
+text at that length, so what you see is what your students get.
+
 **When your device is too full to save, Klimpi says so.** Shelving a piece in a
 review, finishing an ear drill and tuning the microphone used to report success even
 when the browser kept nothing. They now tell you it wasn't saved, and a shelved piece
