@@ -557,6 +557,7 @@
     "compose_replace_yes": "Değiştir",
     "compose_share": "Paylaşım bağlantısını kopyala",
     "compose_copied": "Kopyalandı!",
+    "compose_share_too_long": "Bu kayıt paylaşım bağlantısı için fazla uzun. Bunun yerine MIDI veya MusicXML olarak indir.",
     "compose_download_midi": "MIDI indir",
     "compose_download_musicxml": "MusicXML indir",
     "compose_note_count": [

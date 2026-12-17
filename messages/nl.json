@@ -557,6 +557,7 @@
     "compose_replace_yes": "Vervangen",
     "compose_share": "Deellink kopiëren",
     "compose_copied": "Gekopieerd!",
+    "compose_share_too_long": "Deze opname is te lang voor een deellink. Download hem in plaats daarvan als MIDI of MusicXML.",
     "compose_download_midi": "MIDI downloaden",
     "compose_download_musicxml": "MusicXML downloaden",
     "compose_note_count": [

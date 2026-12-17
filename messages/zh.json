@@ -544,6 +544,7 @@
     "compose_replace_yes": "替换",
     "compose_share": "复制分享链接",
     "compose_copied": "已复制！",
+    "compose_share_too_long": "这段录音太长，无法生成分享链接。请改为下载 MIDI 或 MusicXML。",
     "compose_download_midi": "下载 MIDI",
     "compose_download_musicxml": "下载 MusicXML",
     "compose_note_count": [
