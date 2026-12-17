@@ -570,6 +570,7 @@
     "compose_replace_yes": "Remplacer",
     "compose_share": "Copier le lien de partage",
     "compose_copied": "Copié !",
+    "compose_share_too_long": "Cette prise est trop longue pour un lien de partage. Télécharge-la plutôt en MIDI ou en MusicXML.",
     "compose_download_midi": "Télécharger le MIDI",
     "compose_download_musicxml": "Télécharger le MusicXML",
     "compose_note_count": [

@@ -4,6 +4,15 @@
 - date: 2026-12-17
   entries:
     - |-
+      **A take too long for a link says so instead of sending an empty one.** A very long
+      improvisation on Compose made a share link the page could not open again, so a friend
+      who followed it saw an empty staff. Compose now tells you the take is too long for a
+      link, and the MIDI and MusicXML downloads still carry all of it.
+    - |-
+      **An assignment's name and step notes stop where saving would cut them.** Past 200
+      characters the extra text used to vanish quietly on save. The fields now stop taking
+      text at that length, so what you see is what your students get.
+    - |-
       **A piece we fix reaches you too.** When a score had a note below the keyboard, we
       corrected it, but a device that had opened the piece before kept the broken copy for
       good. A piece now checks for a newer copy each time you open it, and one you have

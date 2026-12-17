@@ -14,6 +14,14 @@ export const LATEST_RELEASES: Release[] = [
         label: null,
         entries: [
             {
+                body: "**A take too long for a link says so instead of sending an empty one.** A very long\nimprovisation on Compose made a share link the page could not open again, so a friend\nwho followed it saw an empty staff. Compose now tells you the take is too long for a\nlink, and the MIDI and MusicXML downloads still carry all of it.",
+                twip: true,
+            },
+            {
+                body: "**An assignment's name and step notes stop where saving would cut them.** Past 200\ncharacters the extra text used to vanish quietly on save. The fields now stop taking\ntext at that length, so what you see is what your students get.",
+                twip: true,
+            },
+            {
                 body: "**A piece we fix reaches you too.** When a score had a note below the keyboard, we\ncorrected it, but a device that had opened the piece before kept the broken copy for\ngood. A piece now checks for a newer copy each time you open it, and one you have\nopened still opens with no connection. Klimpi's offline copy also stops growing with\nevery update: it keeps what the current version uses and lets the rest go.",
                 twip: true,
             },

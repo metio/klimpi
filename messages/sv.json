@@ -557,6 +557,7 @@
     "compose_replace_yes": "Ersätt",
     "compose_share": "Kopiera delningslänk",
     "compose_copied": "Kopierat!",
+    "compose_share_too_long": "Den här tagningen är för lång för en delningslänk. Ladda ner den som MIDI eller MusicXML i stället.",
     "compose_download_midi": "Ladda ner MIDI",
     "compose_download_musicxml": "Ladda ner MusicXML",
     "compose_note_count": [

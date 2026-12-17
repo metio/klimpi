@@ -570,6 +570,7 @@
     "compose_replace_yes": "Замени",
     "compose_share": "Копирај везу за дељење",
     "compose_copied": "Копирано!",
+    "compose_share_too_long": "Овај снимак је предугачак за везу за дељење. Преузми га као MIDI или MusicXML.",
     "compose_download_midi": "Преузми MIDI",
     "compose_download_musicxml": "Преузми MusicXML",
     "compose_note_count": [
