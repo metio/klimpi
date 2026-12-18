@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: The Klimpi Authors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+- date: 2026-12-18
+  entries:
+    - |-
+      **When your device is too full to save, Klimpi says so.** Shelving a piece in a
+      review, finishing an ear drill and tuning the microphone used to report success even
+      when the browser kept nothing. They now tell you it wasn't saved, and a shelved piece
+      stays in your review until it really is. A backup file that can no longer be read
+      when you restore it now says so too, instead of nothing happening.
+
 - date: 2026-12-17
   entries:
     - |-
