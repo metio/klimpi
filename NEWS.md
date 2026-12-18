@@ -16,6 +16,11 @@ when the browser kept nothing. They now tell you it wasn't saved, and a shelved 
 stays in your review until it really is. A backup file that can no longer be read
 when you restore it now says so too, instead of nothing happening.
 
+**The privacy policy names the language cookie.** It said Klimpi sets no cookies, but
+the language you pick is kept in one, and your browser sends it along so the start
+page opens in that language. The policy now says what the cookie holds, how long it
+lasts and where it goes.
+
 ## 17 December 2026
 
 **A take too long for a link says so instead of sending an empty one.** A very long
