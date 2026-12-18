@@ -39,10 +39,11 @@ export function micPitch(scheduler: Scheduler): PitchInput {
     // of overwriting the live listener's stream and orphaning the old track (mic left on)
     // and its frame loop. This is the async gap between requesting and owning the device.
     let generation = 0;
-    // Whether a listener is wanted at all. The generation counter alone cannot tell a stop
-    // from a newer start, and the two want opposite answers from a request already in
-    // flight: a newer start owns the device, a stop means nobody does.
-    let wanted = false;
+    // What the newest start() came to, or "idle" once a stop() called it off. A superseded
+    // request answers with this rather than with anything of its own: the generation
+    // counter alone cannot tell a stop from a newer start, and the newer start may yet be
+    // refused, so only its own outcome says whether anybody holds the microphone.
+    let latest: Promise<PitchStartResult> = Promise.resolve("idle");
 
     const stop = () => {
         // Bumped so a request still awaiting the device knows it was called off. Without
@@ -50,7 +51,7 @@ export function micPitch(scheduler: Scheduler): PitchInput {
         // context and frame handle are all still null — and the permission, once granted,
         // was adopted anyway: the microphone opened and the sampling loop started after
         // the player had said stop.
-        wanted = false;
+        latest = Promise.resolve("idle");
         generation += 1;
         if (frameHandle !== null) {
             scheduler.cancelFrame(frameHandle);
@@ -74,92 +75,102 @@ export function micPitch(scheduler: Scheduler): PitchInput {
             );
         },
 
-        async start(onEvent, options): Promise<PitchStartResult> {
+        start(onEvent, options): Promise<PitchStartResult> {
             stop();
-            wanted = true;
-            const myGeneration = ++generation;
-            let acquired: MediaStream;
-            try {
-                acquired = await navigator.mediaDevices.getUserMedia({
-                    audio: {
-                        echoCancellation: false,
-                        noiseSuppression: false,
-                        autoGainControl: false,
-                    },
-                });
-            } catch (error) {
-                return classifyMicError(error);
-            }
-
-            // Something happened while this one awaited the device. Either way the stream
-            // just granted belongs to nobody, so its track is stopped here rather than
-            // adopted — the difference is only what to tell the caller. A newer start()
-            // owns the shared state and is the live listener; a stop() means nobody is
-            // listening, and reporting otherwise leaves the panel claiming a microphone
-            // that has been released.
-            if (myGeneration !== generation) {
-                for (const track of acquired.getTracks()) {
-                    track.stop();
-                }
-                return wanted ? "listening" : "idle";
-            }
-
-            try {
-                // Older Safari only exposes the prefixed constructor; mirror the audio engine.
-                // globalThis, not window — this adapter is also constructed under the node test
-                // environment, which has a stubbed global but no window.
-                const Ctor =
-                    globalThis.AudioContext ??
-                    (globalThis as unknown as { webkitAudioContext?: typeof AudioContext })
-                        .webkitAudioContext;
-                // Adopt the stream before anything can throw, so a failure below is torn
-                // down by stop() rather than leaking the freshly-granted microphone track.
-                stream = acquired;
-                if (!Ctor) {
-                    throw new Error("no AudioContext");
-                }
-                context = new Ctor();
-                // A context born while autoplay is still gated starts suspended and the
-                // analyser reads silence; nudge it running so the detector actually hears.
-                void context.resume?.().catch(() => {});
-                const source = context.createMediaStreamSource(stream);
-                const analyser = context.createAnalyser();
-                analyser.fftSize = FFT_SIZE;
-                source.connect(analyser);
-
-                const calibration = options?.calibration;
-                const onSample = options?.onSample;
-                const frame = new Float32Array(analyser.fftSize);
-                const tracker = createNoteTracker({ calibration });
-                // The mic keeps sounding a note when stop() lands mid-sustain;
-                // flushing releases it so no key stays lit.
-                onDone = () => {
-                    for (const event of tracker.flush()) {
-                        onEvent(event);
-                    }
-                };
-                const sampleRate = context.sampleRate;
-                const tick = () => {
-                    analyser.getFloatTimeDomainData(frame);
-                    const level = rms(frame);
-                    const notes = detectPitches(frame, sampleRate, 3, calibration);
-                    // The wizard reads raw loudness and pitch off the same graph
-                    // the note events flow from — one signal chain, so a tuning
-                    // measured here holds when the player actually plays.
-                    onSample?.({ rms: level, notes });
-                    for (const event of tracker.track(notes, level)) {
-                        onEvent(event);
-                    }
-                    frameHandle = scheduler.frame(tick);
-                };
-                frameHandle = scheduler.frame(tick);
-                return "listening";
-            } catch {
-                stop();
-                return "error";
-            }
+            latest = listen(onEvent, options, generation);
+            return latest;
         },
 
         stop,
     };
+
+    async function listen(
+        onEvent: Parameters<PitchInput["start"]>[0],
+        options: Parameters<PitchInput["start"]>[1],
+        myGeneration: number,
+    ): Promise<PitchStartResult> {
+        let acquired: MediaStream;
+        try {
+            acquired = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    echoCancellation: false,
+                    noiseSuppression: false,
+                    autoGainControl: false,
+                },
+            });
+        } catch (error) {
+            return classifyMicError(error);
+        }
+
+        // Something happened while this one awaited the device. Either way the stream
+        // just granted belongs to nobody, so its track is stopped here rather than
+        // adopted — the difference is only what to tell the caller, and the caller
+        // applies results in the order they settle, so this answer is the one the panel
+        // is left showing. It is the newest start's own outcome: listening if that one
+        // opened the microphone, its refusal or error if it did not, idle after a stop.
+        if (myGeneration !== generation) {
+            for (const track of acquired.getTracks()) {
+                track.stop();
+            }
+            return latest;
+        }
+
+        try {
+            // Older Safari only exposes the prefixed constructor; mirror the audio engine.
+            // globalThis, not window — this adapter is also constructed under the node test
+            // environment, which has a stubbed global but no window.
+            const Ctor =
+                globalThis.AudioContext ??
+                (globalThis as unknown as { webkitAudioContext?: typeof AudioContext })
+                    .webkitAudioContext;
+            // Adopt the stream before anything can throw, so a failure below is torn
+            // down by stop() rather than leaking the freshly-granted microphone track.
+            stream = acquired;
+            if (!Ctor) {
+                throw new Error("no AudioContext");
+            }
+            context = new Ctor();
+            // A context born while autoplay is still gated starts suspended and the
+            // analyser reads silence; nudge it running so the detector actually hears.
+            void context.resume?.().catch(() => {});
+            const source = context.createMediaStreamSource(stream);
+            const analyser = context.createAnalyser();
+            analyser.fftSize = FFT_SIZE;
+            source.connect(analyser);
+
+            const calibration = options?.calibration;
+            const onSample = options?.onSample;
+            const frame = new Float32Array(analyser.fftSize);
+            const tracker = createNoteTracker({ calibration });
+            // The mic keeps sounding a note when stop() lands mid-sustain;
+            // flushing releases it so no key stays lit.
+            onDone = () => {
+                for (const event of tracker.flush()) {
+                    onEvent(event);
+                }
+            };
+            const sampleRate = context.sampleRate;
+            const tick = () => {
+                analyser.getFloatTimeDomainData(frame);
+                const level = rms(frame);
+                const notes = detectPitches(frame, sampleRate, 3, calibration);
+                // The wizard reads raw loudness and pitch off the same graph
+                // the note events flow from — one signal chain, so a tuning
+                // measured here holds when the player actually plays.
+                onSample?.({ rms: level, notes });
+                for (const event of tracker.track(notes, level)) {
+                    onEvent(event);
+                }
+                frameHandle = scheduler.frame(tick);
+            };
+            frameHandle = scheduler.frame(tick);
+            return "listening";
+        } catch {
+            stop();
+            // stop() reset latest to idle; this start was still the newest, and a
+            // request it superseded should report the error, not idle.
+            latest = Promise.resolve("error");
+            return "error";
+        }
+    }
 }
