@@ -14,6 +14,11 @@
       the language you pick is kept in one, and your browser sends it along so the start
       page opens in that language. The policy now says what the cookie holds, how long it
       lasts and where it goes.
+    - |-
+      **The microphone panel no longer says it is listening when it isn't.** Turning the
+      microphone on twice in quick succession, with the second try refused, could leave
+      the panel reading "listening" with no microphone open. It now shows the outcome of
+      your latest try.
 
 - date: 2026-12-17
   entries:

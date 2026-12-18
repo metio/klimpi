@@ -21,6 +21,10 @@ export const LATEST_RELEASES: Release[] = [
                 body: "**The privacy policy names the language cookie.** It said Klimpi sets no cookies, but\nthe language you pick is kept in one, and your browser sends it along so the start\npage opens in that language. The policy now says what the cookie holds, how long it\nlasts and where it goes.",
                 twip: true,
             },
+            {
+                body: '**The microphone panel no longer says it is listening when it isn\'t.** Turning the\nmicrophone on twice in quick succession, with the second try refused, could leave\nthe panel reading "listening" with no microphone open. It now shows the outcome of\nyour latest try.',
+                twip: true,
+            },
         ],
     },
     {

@@ -172,12 +172,9 @@ describe("a start called off before the device arrives", () => {
         };
         return { grant, trackAt: (index: number) => tracks[index]! };
     };
-
-    it("releases the microphone instead of adopting it", async () => {
-        // The adopt path has to be able to SUCCEED for this to mean anything: without an
-        // AudioContext it throws, the error handler calls stop(), and the track is
-        // released for a reason that has nothing to do with the fix. This test passed
-        // against the unfixed adapter until the stub below was added.
+    // An audio graph the adopt path can be built on, so a start that is granted the device
+    // really ends up listening rather than failing for want of an AudioContext.
+    const stubAudioContext = () =>
         vi.stubGlobal(
             "AudioContext",
             class {
@@ -192,6 +189,13 @@ describe("a start called off before the device arrives", () => {
                 });
             },
         );
+
+    it("releases the microphone instead of adopting it", async () => {
+        // The adopt path has to be able to SUCCEED for this to mean anything: without an
+        // AudioContext it throws, the error handler calls stop(), and the track is
+        // released for a reason that has nothing to do with the fix. This test passed
+        // against the unfixed adapter until the stub below was added.
+        stubAudioContext();
         const { grant, trackAt } = pendingPermission();
         const pitch = micPitch(fakeScheduler());
         const started = pitch.start(() => {});
@@ -215,13 +219,14 @@ describe("a start called off before the device arrives", () => {
     it("still says listening when a newer start took over", async () => {
         // A supersede is the other reason a pending request finds itself unwanted, and it
         // wants the opposite answer: somebody IS listening, just not this call.
+        stubAudioContext();
         const { grant, trackAt } = pendingPermission();
         const pitch = micPitch(fakeScheduler());
         const first = pitch.start(() => {});
         const second = pitch.start(() => {});
         grant();
         expect(await first).toBe("listening");
-        await second;
+        expect(await second).toBe("listening");
         expect(trackAt(0).stop).toHaveBeenCalled();
     });
 
@@ -229,8 +234,7 @@ describe("a start called off before the device arrives", () => {
         // The older request is granted after the newer one was refused. It releases its own
         // track, so nobody holds the microphone — and the panel applies results in the order
         // they settle, so whatever the older start says is what the player is left reading.
-        const settle: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[] =
-            [];
+        const settle: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[] = [];
         const getUserMedia = vi.fn(
             () =>
                 new Promise<MediaStream>((resolve, reject) => {
@@ -249,9 +253,21 @@ describe("a start called off before the device arrives", () => {
         expect(track.stop).toHaveBeenCalled();
     });
 
+    it("reports the newer start's error when that one was granted but could not listen", async () => {
+        // No AudioContext: the newer start gets the device, fails to build its graph and
+        // releases the microphone again, so the older one must not report idle or listening.
+        vi.stubGlobal("AudioContext", undefined);
+        const { grant } = pendingPermission();
+        const pitch = micPitch(fakeScheduler());
+        const first = pitch.start(() => {});
+        const second = pitch.start(() => {});
+        grant();
+        expect(await second).toBe("error");
+        expect(await first).toBe("error");
+    });
+
     it("reports idle when the newer start was refused and then stopped", async () => {
-        const settle: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[] =
-            [];
+        const settle: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[] = [];
         vi.stubGlobal("navigator", {
             mediaDevices: {
                 getUserMedia: () =>
