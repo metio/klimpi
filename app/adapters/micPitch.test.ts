@@ -224,4 +224,49 @@ describe("a start called off before the device arrives", () => {
         await second;
         expect(trackAt(0).stop).toHaveBeenCalled();
     });
+
+    it("reports the newer start's refusal, not listening, when the newer one is refused", async () => {
+        // The older request is granted after the newer one was refused. It releases its own
+        // track, so nobody holds the microphone — and the panel applies results in the order
+        // they settle, so whatever the older start says is what the player is left reading.
+        const settle: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[] =
+            [];
+        const getUserMedia = vi.fn(
+            () =>
+                new Promise<MediaStream>((resolve, reject) => {
+                    settle.push({ resolve, reject });
+                }),
+        );
+        vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+        const track = { stop: vi.fn() };
+        const pitch = micPitch(fakeScheduler());
+        const first = pitch.start(() => {});
+        const second = pitch.start(() => {});
+        settle[1]!.reject(new DOMException("no", "NotAllowedError"));
+        expect(await second).toBe("denied");
+        settle[0]!.resolve({ getTracks: () => [track] } as unknown as MediaStream);
+        expect(await first).toBe("denied");
+        expect(track.stop).toHaveBeenCalled();
+    });
+
+    it("reports idle when the newer start was refused and then stopped", async () => {
+        const settle: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[] =
+            [];
+        vi.stubGlobal("navigator", {
+            mediaDevices: {
+                getUserMedia: () =>
+                    new Promise<MediaStream>((resolve, reject) => {
+                        settle.push({ resolve, reject });
+                    }),
+            },
+        });
+        const pitch = micPitch(fakeScheduler());
+        const first = pitch.start(() => {});
+        const second = pitch.start(() => {});
+        settle[1]!.reject(new DOMException("busy", "NotReadableError"));
+        expect(await second).toBe("error");
+        pitch.stop();
+        settle[0]!.resolve({ getTracks: () => [{ stop: () => {} }] } as unknown as MediaStream);
+        expect(await first).toBe("idle");
+    });
 });
