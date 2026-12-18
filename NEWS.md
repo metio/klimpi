@@ -8,6 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 18 December 2026
+
+**When your device is too full to save, Klimpi says so.** Shelving a piece in a
+review, finishing an ear drill and tuning the microphone used to report success even
+when the browser kept nothing. They now tell you it wasn't saved, and a shelved piece
+stays in your review until it really is. A backup file that can no longer be read
+when you restore it now says so too, instead of nothing happening.
+
 ## 17 December 2026
 
 **A take too long for a link says so instead of sending an empty one.** A very long
@@ -25,11 +33,11 @@ so notes you tried out then could finish it, record a short run in its place and
 leave the real read that followed unscored. The old run now stops the moment you
 press Restart, and the read after the countdown is the one that counts.
 
-**When your device is too full to save, Klimpi says so.** Shelving a piece in a
-review, finishing an ear drill and tuning the microphone used to report success even
-when the browser kept nothing. They now tell you it wasn't saved, and a shelved piece
-stays in your review until it really is. A backup file that can no longer be read
-when you restore it now says so too, instead of nothing happening.
+**A piece we fix reaches you too.** When a score had a note below the keyboard, we
+corrected it, but a device that had opened the piece before kept the broken copy for
+good. A piece now checks for a newer copy each time you open it, and one you have
+opened still opens with no connection. Klimpi's offline copy also stops growing with
+every update: it keeps what the current version uses and lets the rest go.
 
 ## 17 November 2026
 
