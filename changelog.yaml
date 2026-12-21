@@ -19,6 +19,11 @@
       microphone on twice in quick succession, with the second try refused, could leave
       the panel reading "listening" with no microphone open. It now shows the outcome of
       your latest try.
+    - |-
+      **The fermata example finishes before you can play it again.** In the glossary, the
+      play buttons came back while the held note was still ringing, so pressing "Hear it
+      plain" straight away laid the plain version over the pause you were meant to compare
+      it with. The buttons now wait until the held note has stopped.
 
 - date: 2026-12-17
   entries:

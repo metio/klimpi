@@ -21,10 +21,10 @@ the language you pick is kept in one, and your browser sends it along so the sta
 page opens in that language. The policy now says what the cookie holds, how long it
 lasts and where it goes.
 
-**The microphone panel no longer says it is listening when it isn't.** Turning the
-microphone on twice in quick succession, with the second try refused, could leave
-the panel reading "listening" with no microphone open. It now shows the outcome of
-your latest try.
+**The fermata example finishes before you can play it again.** In the glossary, the
+play buttons came back while the held note was still ringing, so pressing "Hear it
+plain" straight away laid the plain version over the pause you were meant to compare
+it with. The buttons now wait until the held note has stopped.
 
 ## 17 December 2026
 
