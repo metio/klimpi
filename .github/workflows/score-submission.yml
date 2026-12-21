@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
       # No package cache: this job runs for anyone's issue, and a cache saved from
       # it would be restorable by the default branch's other workflows.
-      - uses: metio/ci/breto@1936f21f7eb207653b89aa02b43954c55b51f930 # 2026.12.13152523
+      - uses: metio/ci/breto@a109621e5868da04d3c28903cd0bdf4e43aa6cf5 # 2026.12.21113050
         with:
           cache: "false"
           # renovate: datasource=node-version depName=node
