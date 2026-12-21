@@ -22,6 +22,10 @@ export const LATEST_RELEASES: Release[] = [
                 twip: true,
             },
             {
+                body: '**The microphone panel no longer says it is listening when it isn\'t.** Turning the\nmicrophone on twice in quick succession, with the second try refused, could leave\nthe panel reading "listening" with no microphone open. It now shows the outcome of\nyour latest try.',
+                twip: true,
+            },
+            {
                 body: '**The fermata example finishes before you can play it again.** In the glossary, the\nplay buttons came back while the held note was still ringing, so pressing "Hear it\nplain" straight away laid the plain version over the pause you were meant to compare\nit with. The buttons now wait until the held note has stopped.',
                 twip: true,
             },
