@@ -9,10 +9,15 @@
 // or an early the next — so the matching is the whole problem, and it is separate from
 // the rating, which `core/rhythm.ts` already does.
 //
-// Taps are matched nearest-first rather than in order. Reading in order sounds right and
-// is wrong: one missed note early on shunts every later tap onto the wrong target and
-// turns a single mistake into a run of them, which is exactly the report a player would
-// not recognise as their own playing.
+// Which taps count, and for which notes, is decided nearest-first rather than in order.
+// Reading in order sounds right and is wrong: one missed note early on shunts every later
+// tap onto the wrong target and turns a single mistake into a run of them, which is
+// exactly the report a player would not recognise as their own playing. Nearest-first
+// alone can cross a pair, though — two close notes each claiming the other's tap — and a
+// player never taps a later note before an earlier one. So once the sets are chosen, the
+// counted taps are credited to the counted notes in time order. Sorting two equal sets
+// against each other never widens the worst distance of any pairing between them, so
+// every credited tap stays within reach of its note.
 
 import { GOOD_MS, type Hit, makeHit, type Rating, summarize } from "./rhythm";
 
@@ -43,7 +48,8 @@ export function gradeRhythm(
     tolerance?: number,
 ): RhythmVerdict {
     // Every plausible pairing, nearest first — so the closest tap to any note claims it,
-    // whatever order the two lists are in.
+    // whatever order the two lists are in. This decides which notes and taps count; the
+    // pairing between them is settled afterwards, in time order.
     const pairs: { note: number; tap: number; distance: number }[] = [];
     expected.forEach((target, note) => {
         taps.forEach((at, tap) => {
@@ -55,19 +61,30 @@ export function gradeRhythm(
     });
     pairs.sort((one, other) => one.distance - other.distance || one.note - other.note);
 
-    const hits: (Hit | null)[] = expected.map(() => null);
+    const notes = new Set<number>();
     const claimed = new Set<number>();
     for (const pair of pairs) {
-        if (hits[pair.note] !== null || claimed.has(pair.tap)) {
+        if (notes.has(pair.note) || claimed.has(pair.tap)) {
             continue;
         }
+        notes.add(pair.note);
         claimed.add(pair.tap);
-        hits[pair.note] = makeHit(
-            pair.note,
-            (taps[pair.tap] as number) - (expected[pair.note] as number),
-            tolerance,
-        );
     }
+
+    const inOrder = [...claimed].sort(
+        (one, other) => (taps[one] as number) - (taps[other] as number) || one - other,
+    );
+    const hits: (Hit | null)[] = expected.map(() => null);
+    [...notes]
+        .sort((one, other) => one - other)
+        .forEach((note, index) => {
+            const tap = inOrder[index] as number;
+            hits[note] = makeHit(
+                note,
+                (taps[tap] as number) - (expected[note] as number),
+                tolerance,
+            );
+        });
 
     const landed = hits.filter((hit): hit is Hit => hit !== null);
     const summary = summarize(landed);

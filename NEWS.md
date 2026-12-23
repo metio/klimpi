@@ -8,6 +8,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 23 December 2026
+
+**The rhythm trainer credits your taps in the order you played them.** Two taps near
+two close notes could be counted the wrong way round, so the first note read as very
+late, the second as early, and the tempo graph left that note out. Each tap now
+counts for the notes in the order you tapped.
+
 ## 18 December 2026
 
 **When your device is too full to save, Klimpi says so.** Shelving a piece in a
