@@ -16,6 +16,12 @@ itself after you stopped listening. Now the countdown goes when Listen starts, a
 the next run waits until you press Practice. A tap on the score also leaves your
 place alone while you study it, and while a keep-up run is going.
 
+**The cursor stays with you when the page changes shape.** Turning your phone,
+scrolling until the browser bar folds away, or switching the finger numbers or note
+colours in the middle of a run could make the cursor vanish or jump back to the
+start. It now stays on the note you had reached, in Practice, Keep up and Listen
+alike, and a bar you tapped to start from stays chosen.
+
 **Count in starts from silence in Compose.** Press it while your take is playing and
 the playback stops, so the clicks are all you hear. Playing the take back ends the
 count-in's clicks in turn, instead of letting them run on out of step with the music.
