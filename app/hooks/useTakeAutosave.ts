@@ -31,6 +31,11 @@ export type TakeAutosaveOptions = {
     // The run's state, as the matcher and the key-tracker report it.
     complete: boolean;
     holdingNote: boolean;
+    // Whether the run began partway through the piece. The recorder's own flag, read when
+    // the take is written so that it describes the run the capture came from.
+    partial: { current: boolean };
+    // Whether the run was played on a thinned reading rather than the piece as written.
+    reduced?: boolean;
     // A daily or a placement drill is played and graded but never kept as a take:
     // it is not this piece's own run.
     ephemeral?: boolean;
@@ -91,7 +96,9 @@ export function useTakeAutosave(options: TakeAutosaveOptions): TakeAutosave {
                 id: (o.newId ?? (() => crypto.randomUUID()))(),
                 createdAt: (o.createdAt ?? Date.now)(),
                 letter: grade?.letter ?? "",
-                complete: o.complete,
+                // A resumed or thinned run is kept but never raced: it would beat every
+                // full run to the finish, and its steps are not the score's.
+                complete: o.complete && !o.partial.current && !o.reduced,
                 metrics: grade,
                 ...(o.hand ? { hand: o.hand } : {}),
                 composition: compositionFromRun(

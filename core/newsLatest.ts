@@ -10,6 +10,20 @@ import type { Release } from "./changelog";
 
 export const LATEST_RELEASES: Release[] = [
     {
+        date: "2026-12-23",
+        label: null,
+        entries: [
+            {
+                body: "**A run picked up partway no longer becomes your ghost.** A run you took over partway\nthrough, or played on a thinned reading, could become the ghost your next full run\nraced, and it reached the end long before you could. From now on such a run is still\nkept in Runs, marked as partial, but never raced. If you are already racing one from\nbefore, delete that run from Runs and its ghost goes with it.",
+                twip: true,
+            },
+            {
+                body: "**Runs on a piece with an unusual time signature stay in Runs.** On an imported piece\nwith a time signature such as 40/4, a run was reported as saved and then gone the next\ntime you opened the page. New runs now stay. Of the runs that already went missing, at\nmost the latest one on each piece comes back.",
+                twip: true,
+            },
+        ],
+    },
+    {
         date: "2026-12-18",
         label: null,
         entries: [
@@ -27,28 +41,6 @@ export const LATEST_RELEASES: Release[] = [
             },
             {
                 body: '**The fermata example finishes before you can play it again.** In the glossary, the\nplay buttons came back while the held note was still ringing, so pressing "Hear it\nplain" straight away laid the plain version over the pause you were meant to compare\nit with. The buttons now wait until the held note has stopped.',
-                twip: true,
-            },
-        ],
-    },
-    {
-        date: "2026-12-17",
-        label: null,
-        entries: [
-            {
-                body: "**A take too long for a link says so instead of sending an empty one.** A very long\nimprovisation on Compose made a share link the page could not open again, so a friend\nwho followed it saw an empty staff. Compose now tells you the take is too long for a\nlink, and the MIDI and MusicXML downloads still carry all of it.",
-                twip: true,
-            },
-            {
-                body: "**An assignment's name and step notes stop where saving would cut them.** Past 200\ncharacters the extra text used to vanish quietly on save. The fields now stop taking\ntext at that length, so what you see is what your students get.",
-                twip: true,
-            },
-            {
-                body: "**Restart during a sight-read starts a clean cold read.** Pressing Restart partway\nthrough a sight-read kept the old run listening while you studied the piece again,\nso notes you tried out then could finish it, record a short run in its place and\nleave the real read that followed unscored. The old run now stops the moment you\npress Restart, and the read after the countdown is the one that counts.",
-                twip: true,
-            },
-            {
-                body: "**A piece we fix reaches you too.** When a score had a note below the keyboard, we\ncorrected it, but a device that had opened the piece before kept the broken copy for\ngood. A piece now checks for a newer copy each time you open it, and one you have\nopened still opens with no connection. Klimpi's offline copy also stops growing with\nevery update: it keeps what the current version uses and lets the rest go.",
                 twip: true,
             },
         ],

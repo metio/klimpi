@@ -221,8 +221,30 @@ function isNumberArray(value: unknown): value is number[] {
 }
 
 // Parses a shared composition, returning null for anything that isn't the expected
-// shape (a tempo, a bar length, and four equal-length numeric columns).
+// shape (a tempo, a bar length, and four equal-length numeric columns). "Positive" is
+// not enough for the meter — a bar of 0.001 beats is positive, finite, and has no
+// notation — so it must be a meter the engraver can spell.
 export function decodeComposition(code: string): Composition | null {
+    return decodeWithMeter(code, (meter) =>
+        meter === cleanBeatsPerBar(meter, Number.NaN) ? meter : null,
+    );
+}
+
+// Parses a composition this device stored itself. The meter only lays out the sketch and
+// the exported bars, so one the engraver cannot spell is repaired rather than costing the
+// player the performance; every other defect is refused as it is in a link.
+export function decodeStoredComposition(code: string): Composition | null {
+    return decodeWithMeter(code, (meter) =>
+        Number.isFinite(meter) ? cleanBeatsPerBar(meter) : null,
+    );
+}
+
+// The one decoder behind both. `meterOf` turns the packed meter into the composition's,
+// or into null to refuse the code.
+function decodeWithMeter(
+    code: string,
+    meterOf: (meter: number) => number | null,
+): Composition | null {
     if (!code) {
         return null;
     }
@@ -230,19 +252,20 @@ export function decodeComposition(code: string): Composition | null {
     if (!Array.isArray(unpacked) || unpacked.length !== 6) {
         return null;
     }
-    const [tempo, beatsPerBar, gaps, durations, pitches, velocities] = unpacked as unknown[];
-    // A share URL is untrusted: a non-finite or non-positive tempo/meter would feed
+    const [tempo, packedMeter, gaps, durations, pitches, velocities] = unpacked as unknown[];
+    // A share URL is untrusted: a non-finite or non-positive tempo would feed
     // 60_000 / tempo downstream and poison every onset with Infinity or NaN, so reject
-    // it rather than build an unplayable composition. "Positive" is not enough for the
-    // meter — a bar of 0.001 beats is positive, finite, and has no notation — so it
-    // must be a meter the engraver can spell.
+    // it rather than build an unplayable composition.
     if (
         typeof tempo !== "number" ||
         !Number.isFinite(tempo) ||
         tempo <= 0 ||
-        typeof beatsPerBar !== "number" ||
-        beatsPerBar !== cleanBeatsPerBar(beatsPerBar, Number.NaN)
+        typeof packedMeter !== "number"
     ) {
+        return null;
+    }
+    const beatsPerBar = meterOf(packedMeter);
+    if (beatsPerBar === null) {
         return null;
     }
     if (
