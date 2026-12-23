@@ -14,11 +14,11 @@ export const LATEST_RELEASES: Release[] = [
         label: null,
         entries: [
             {
-                body: "**Your ghost is always a whole run of the piece.** A run you picked up partway\nthrough, or played on a thinned reading, could become the ghost your next full run\nraced, and it reached the end long before you could. Those runs are still kept in\nRuns, marked as partial, but you no longer race them.",
+                body: "**A run picked up partway no longer becomes your ghost.** A run you took over partway\nthrough, or played on a thinned reading, could become the ghost your next full run\nraced, and it reached the end long before you could. From now on such a run is still\nkept in Runs, marked as partial, but never raced. If you are already racing one from\nbefore, delete that run from Runs and its ghost goes with it.",
                 twip: true,
             },
             {
-                body: "**Runs on a piece with an unusual time signature stay in Runs.** On an imported piece\nwith a time signature such as 40/4, a run was reported as saved and then gone the next\ntime you opened the page. It now stays, and runs that went missing this way come back.",
+                body: "**Runs on a piece with an unusual time signature stay in Runs.** On an imported piece\nwith a time signature such as 40/4, a run was reported as saved and then gone the next\ntime you opened the page. New runs now stay. Of the runs that already went missing, at\nmost the latest one on each piece comes back.",
                 twip: true,
             },
         ],
