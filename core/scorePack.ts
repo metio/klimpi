@@ -17,6 +17,7 @@ export interface PackScore {
     xml: string;
     tempo?: number;
     beatsPerBar?: number;
+    composer?: string;
     description?: string;
     license?: string;
 }
@@ -55,6 +56,7 @@ function parseScore(value: unknown): PackScore | null {
         xml: value.xml,
         ...(isPositiveNumber(value.tempo) ? { tempo: value.tempo } : {}),
         ...(isPositiveNumber(value.beatsPerBar) ? { beatsPerBar: value.beatsPerBar } : {}),
+        ...(typeof value.composer === "string" ? { composer: value.composer } : {}),
         ...(typeof value.description === "string" ? { description: value.description } : {}),
         ...(typeof value.license === "string" ? { license: value.license } : {}),
     };

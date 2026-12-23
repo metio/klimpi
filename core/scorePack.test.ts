@@ -86,3 +86,23 @@ describe("a score with no name", () => {
         expect(() => parsePack(pack)).toThrow();
     });
 });
+
+describe("a score's composer", () => {
+    it("round-trips any string, keeps an empty one, and drops a non-string", () => {
+        const pack = parsePack(
+            JSON.stringify({
+                format: "klimpi-scores",
+                scores: [
+                    { id: "a", title: "A", xml: "<x/>", composer: "Clara Schumann" },
+                    { id: "b", title: "B", xml: "<x/>", composer: "" },
+                    { id: "c", title: "C", xml: "<x/>", composer: 7 },
+                    { id: "d", title: "D", xml: "<x/>" },
+                ],
+            }),
+        );
+        expect(pack.scores[0]?.composer).toBe("Clara Schumann");
+        expect(pack.scores[1]?.composer).toBe("");
+        expect(pack.scores[2]).not.toHaveProperty("composer");
+        expect(pack.scores[3]).not.toHaveProperty("composer");
+    });
+});

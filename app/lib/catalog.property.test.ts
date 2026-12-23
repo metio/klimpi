@@ -36,11 +36,11 @@ const musicXml = (title: string) =>
 
 const arbTitle = fc.stringMatching(/^[A-Za-z][A-Za-z ]{0,14}$/);
 const arbScore: fc.Arbitrary<Score> = fc
-    .tuple(fc.constantFrom("one", "two", "three", "four"), arbTitle)
-    .map(([id, title]) => ({
+    .tuple(fc.constantFrom("one", "two", "three", "four"), arbTitle, fc.string({ maxLength: 20 }))
+    .map(([id, title, composer]) => ({
         id,
         title,
-        composer: "Bach",
+        composer,
         description: "",
         xml: musicXml(title),
         tempo: 90,

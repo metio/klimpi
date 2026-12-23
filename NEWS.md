@@ -8,6 +8,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 24 December 2026
+
+**Restoring a score backup keeps the composer you typed.** When you imported a score
+and filled in or changed its composer, a backup remembered your name but restoring it
+put back whatever the file itself said, or nothing at all. The composer you typed now
+comes back with the score, and so does a composer you cleared.
+
 ## 23 December 2026
 
 **A run picked up partway no longer becomes your ghost.** A run you took over partway

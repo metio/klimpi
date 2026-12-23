@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: The Klimpi Authors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+- date: 2026-12-24
+  entries:
+    - |-
+      **Restoring a score backup keeps the composer you typed.** When you imported a score
+      and filled in or changed its composer, a backup remembered your name but restoring it
+      put back whatever the file itself said, or nothing at all. The composer you typed now
+      comes back with the score, and so does a composer you cleared.
+
 - date: 2026-12-23
   entries:
     - |-
