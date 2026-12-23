@@ -302,4 +302,20 @@ describe("pack backup", () => {
         importScoresPack(other, codec, exportAllPack(kv));
         expect(loadUserScores(other)[0]?.composer).toBe(typed);
     });
+
+    it("keeps a typed composer when the backup is restored over the same library", () => {
+        saveUserScore(kv, { ...buildScore(codec, xml("Keep"), []), composer: "Clara Schumann" });
+        importScoresPack(kv, codec, exportAllPack(kv));
+        expect(loadUserScores(kv)[0]?.composer).toBe("Clara Schumann");
+    });
+
+    it("reads the composer from the MusicXML when a bundle names none", () => {
+        const pack = JSON.stringify({
+            format: "klimpi-scores",
+            version: 1,
+            scores: [{ id: "keep", title: "Keep", xml: xml("Keep") }],
+        });
+        importScoresPack(kv, codec, pack);
+        expect(loadUserScores(kv)[0]?.composer).toBe("Bach");
+    });
 });

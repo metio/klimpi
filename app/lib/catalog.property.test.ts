@@ -200,8 +200,13 @@ describe("the library of imported pieces", () => {
 
                 expect(imported).toBe(kept.length);
                 expect(
-                    loadUserScores(landed).map((score) => [score.id, score.title, score.xml]),
-                ).toEqual(kept.map((score) => [score.id, score.title, score.xml]));
+                    loadUserScores(landed).map((score) => [
+                        score.id,
+                        score.title,
+                        score.composer,
+                        score.xml,
+                    ]),
+                ).toEqual(kept.map((score) => [score.id, score.title, score.composer, score.xml]));
             }),
         );
     });

@@ -9,8 +9,8 @@ import { isPackFormat } from "./packFormat";
 // back up a library and to share or mass-import a set of scores. Each score carries
 // its own content, so a bundle is self-contained.
 
-// A score as it appears in a bundle. Only id, title, and xml are required — tempo and
-// beatsPerBar are read from the MusicXML on import when a bundle omits them.
+// A score as it appears in a bundle. Only id, title, and xml are required — tempo,
+// beatsPerBar and composer are read from the MusicXML on import when a bundle omits them.
 export interface PackScore {
     id: string;
     title: string;
