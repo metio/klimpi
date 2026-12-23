@@ -7,7 +7,13 @@ import { collectSteps } from "../hooks/useScoreMatcher";
 import { DEFAULT_DRILL, generateDrill } from "../../core/drill";
 import { BOOMWHACKER_SET } from "../../core/pitchColor";
 import { PLAYED_COLOR } from "../../core/scoreCanvas";
-import { collectNoteElements, collectStepNotes, paintPlayedNotes } from "./scoreColor";
+import {
+    collectMeasureBoxes,
+    collectNoteElements,
+    collectStepNotes,
+    paintPlayedNotes,
+} from "./scoreColor";
+import { seekToOrdinal } from "./scoreCursor";
 
 // OSMD renders only in a real browser, so this runs in the browser project.
 const containers: HTMLElement[] = [];
@@ -190,5 +196,62 @@ describe("hidden-notes hide/reveal (real OSMD)", () => {
         unhideNoteElements(steps);
         expect(steps[1]![0]!.getAttribute("visibility")).toBeNull();
         expect(document.querySelectorAll(HALO).length).toBeGreaterThan(0);
+    });
+});
+
+describe("collectMeasureBoxes", () => {
+    const THREE_BARS = generateDrill(
+        { ...DEFAULT_DRILL, bars: 3, beatsPerBar: 4, low: 72, high: 79 },
+        () => 0,
+    );
+
+    const measure = (osmd: OpenSheetMusicDisplay) =>
+        collectMeasureBoxes(osmd, document.querySelector("svg") as SVGSVGElement);
+
+    const place = (osmd: OpenSheetMusicDisplay) => ({
+        bar: osmd.cursor.iterator.CurrentMeasureIndex,
+        whole: osmd.cursor.iterator.currentTimeStamp.RealValue,
+        ended: osmd.cursor.iterator.EndReached,
+        hidden: osmd.cursor.hidden,
+    });
+
+    it("leaves a shown cursor shown where it stood, and measures the same boxes", async () => {
+        const osmd = await renderOsmd(THREE_BARS);
+        osmd.cursor.reset();
+        const fromTheTop = measure(osmd);
+        expect(fromTheTop.map((box) => box.measure)).toEqual([0, 1, 2]);
+
+        seekToOrdinal(osmd.cursor, 6);
+        osmd.cursor.show();
+        const before = place(osmd);
+        expect(before).toEqual({ bar: 1, whole: 1.5, ended: false, hidden: false });
+        expect(measure(osmd)).toEqual(fromTheTop);
+        expect(place(osmd)).toEqual(before);
+    });
+
+    it("leaves a hidden cursor hidden where it stood", async () => {
+        const osmd = await renderOsmd(THREE_BARS);
+        seekToOrdinal(osmd.cursor, 6);
+        osmd.cursor.hide();
+        const before = place(osmd);
+        measure(osmd);
+        expect(place(osmd)).toEqual(before);
+    });
+
+    it("leaves a cursor that has run off the end there", async () => {
+        const osmd = await renderOsmd(THREE_BARS);
+        seekToOrdinal(osmd.cursor, Number.MAX_SAFE_INTEGER);
+        expect(osmd.cursor.iterator.EndReached).toBe(true);
+        measure(osmd);
+        expect(osmd.cursor.iterator.EndReached).toBe(true);
+    });
+
+    it("leaves OSMD following the cursor, or not, as it was", async () => {
+        const osmd = await renderOsmd(THREE_BARS);
+        for (const follow of [true, false]) {
+            osmd.FollowCursor = follow;
+            measure(osmd);
+            expect(osmd.FollowCursor).toBe(follow);
+        }
     });
 });
