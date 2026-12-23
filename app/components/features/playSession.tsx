@@ -435,7 +435,7 @@ function usePlaySessionValue({
     const {
         getOsmd,
         ready,
-        renderVersion,
+        sheetVersion,
         staffCount,
         measureCount,
         measureBoxes,
@@ -460,11 +460,12 @@ function usePlaySessionValue({
     // above rounds outward to whole keys, and fitting the piece to an instrument needs the
     // notes themselves. Read in the same pass, so the cursor is walked once.
     const [sounding, setSounding] = useState<InstrumentRange | null>(null);
-    // renderVersion/staffCount aren't read in the body — they are the triggers, and
-    // gating on them keeps collectSteps (which walks the cursor) off the mid-run repaint
-    // path. The osmd is read imperatively through the stable getOsmd.
+    // sheetVersion/staffCount aren't read in the body — they are the triggers, and
+    // gating on them keeps collectSteps (which walks the cursor and leaves it at the top)
+    // off the mid-run repaint path: a resize or a reading toggle redraws the same notes, and
+    // moves only renderVersion. The osmd is read imperatively through the stable getOsmd.
     //
-    // The trigger is the counter the score hook raises when a render completes, rather
+    // The trigger is the counter the score hook raises when a reload completes, rather
     // than the inputs that asked for one. Those inputs change in the commit that STARTS a
     // reload, when the sheet on screen is still the old one — and `ready` cannot stand in
     // for the finish, because a reload quick enough to set it false and true again inside
@@ -472,7 +473,7 @@ function usePlaySessionValue({
     // is not hypothetical: it is what happens on Firefox when a piece is transposed to fit
     // a small keyboard, and it left the keybed framed around the notes the piece used to
     // have.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: renderVersion/staffCount are render-completed triggers
+    // biome-ignore lint/correctness/useExhaustiveDependencies: sheetVersion/staffCount are reload-completed triggers
     useEffect(() => {
         const osmd = getOsmd();
         if (!ready || !osmd) {
@@ -482,7 +483,7 @@ function usePlaySessionValue({
         const pitches = collectSteps(osmd, "both").flat();
         setKeyRange(songKeyRange(pitches));
         setSounding(pitchRange(pitches));
-    }, [ready, renderVersion, staffCount, getOsmd]);
+    }, [ready, sheetVersion, staffCount, getOsmd]);
 
     // Move the piece into the octave the player's instrument can reach, when it does not
     // already sit there. Nothing happens on a full piano, which is what the scores are

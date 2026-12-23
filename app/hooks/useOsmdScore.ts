@@ -59,9 +59,14 @@ export type OsmdScore = {
     resetPaint: () => void;
     // Re-render to wipe the injected feedback halos, repainting the loop overlay too.
     wipePaint: () => void;
-    // Bumped after every successful render (a reload or an in-place fingering redraw), so
-    // an overlay that OSMD's fresh SVG drops — the loop selection — can be repainted.
+    // Bumped after every render — a reload, an in-place redraw, or one OSMD makes of itself
+    // on a resize — so an overlay that OSMD's fresh SVG drops, the loop selection, can be
+    // repainted.
     renderVersion: number;
+    // Counts completed reloads, the only renders that can change which notes are on the
+    // page. What reads the notes off the sheet follows this one: a reload stops every
+    // transport first, so a walk it sets off never takes the cursor from a run.
+    sheetVersion: number;
     // True while a reading toggle's redraw is pending or running. The control that flipped
     // shows its new position immediately and says the sheet is catching up.
     redrawing: boolean;
@@ -189,6 +194,7 @@ export function useOsmdScore(
     const [staffCount, setStaffCount] = useState(1);
     const [measureCount, setMeasureCount] = useState(1);
     const [renderVersion, setRenderVersion] = useState(0);
+    const [sheetVersion, setSheetVersion] = useState(0);
     const measureBoxesRef = useRef<MeasureBox[]>([]);
     const paintedRef = useRef(false);
     // The last piece a reload seeded piece-bound state for, so a relayout of the same
@@ -417,8 +423,8 @@ export function useOsmdScore(
                         }
                         osmd.render();
                         // Measure every bar's box off the fresh render, for the loop's
-                        // selection overlay and click-to-select. The cursor is free here
-                        // (nothing is playing), and a fresh render carries no selection.
+                        // selection overlay and click-to-select. A fresh render carries no
+                        // selection.
                         const svg = scoreSvg(containerRef.current);
                         measureBoxesRef.current = svg ? collectMeasureBoxes(osmd, svg) : [];
                         // A grand staff (two staves) can be drilled one hand at a
@@ -431,6 +437,7 @@ export function useOsmdScore(
                         onRenderedRef.current({ bars, freshPiece });
                         setReady(true);
                         setRenderVersion((version) => version + 1);
+                        setSheetVersion((version) => version + 1);
                     });
                 })
                 // A failed chunk import or MusicXML that OSMD can't load would otherwise
@@ -495,9 +502,12 @@ export function useOsmdScore(
             onFingeringRedrawRef.current(remap);
             // Step the reset cursor back to where it stood — OSMD has no direct seek — and
             // show it again where a run or Listen was using it, re-centring the treadmill.
+            // Read afresh: render() replaces the cursor object, and the one measured above
+            // no longer draws anything.
             if (wasVisible) {
-                seekToOrdinal(cursor, at);
-                cursor.show();
+                const live = osmd.cursor;
+                seekToOrdinal(live, at);
+                live.show();
                 centerCursor();
             }
             setRenderVersion((version) => version + 1);
@@ -631,6 +641,7 @@ export function useOsmdScore(
             resetPaint,
             wipePaint,
             renderVersion,
+            sheetVersion,
             redrawing,
         }),
         [
@@ -647,6 +658,7 @@ export function useOsmdScore(
             resetPaint,
             wipePaint,
             renderVersion,
+            sheetVersion,
             redrawing,
         ],
     );

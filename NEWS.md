@@ -8,6 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 23 December 2026
+
+**The cursor stays with you when the page changes shape.** Turning your phone,
+scrolling until the browser bar folds away, or switching the finger numbers or note
+colours in the middle of a run could make the cursor vanish or jump back to the
+start. It now stays on the note you had reached, in Practice, Keep up and Listen
+alike, and a bar you tapped to start from stays chosen.
+
 ## 18 December 2026
 
 **When your device is too full to save, Klimpi says so.** Shelving a piece in a

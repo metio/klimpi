@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Klimpi Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Cursor, OpenSheetMusicDisplay } from "opensheetmusicdisplay";
+import type { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { type KeepUpResult, scoreKeepUp } from "../../core/grade";
 import {
@@ -24,6 +24,7 @@ import { effectiveTempo, subStepAdvanceMs } from "../../core/playback";
 import { fitGraces } from "../../core/listenPerformance";
 import { PLAYED_COLOR, SELECT_COLOR, WINDOW_COLOR } from "../../core/scoreCanvas";
 import { followNotes, highlightCursorNotes, litHalos, type NoteRemap } from "../lib/scoreColor";
+import { seekToOrdinal } from "../lib/scoreCursor";
 import { useLatest } from "./useLatest";
 import { useTimerChain } from "./useTimerChain";
 import { shortestAt } from "../lib/listenSteps";
@@ -230,7 +231,6 @@ export function useKeepUp({
         if (!osmd || activeRef.current) {
             return;
         }
-        const cursor: Cursor = osmd.cursor;
         // Lift the whole play-along timeline up front; the clock reads its beats
         // from this and the cursor is only walked to mirror the position and hold
         // the notes the painter recolours. `step` tracks the position being opened.
@@ -240,8 +240,10 @@ export function useKeepUp({
         const startBpm = readStartTempo(osmd) ?? NOMINAL_BPM;
         const localTempo = (at: KeepUpStep) => effectiveTempo(tempo(), at.bpm, startBpm);
         let step = 0;
-        cursor.reset();
-        cursor.show();
+        // Every tick reads the cursor off osmd, never one held from here: a re-render
+        // mid-run replaces the object, and the old one draws nothing.
+        osmd.cursor.reset();
+        osmd.cursor.show();
         activeRef.current = true;
         stateRef.current = startKeepUp();
         notesRef.current = [];
@@ -318,6 +320,15 @@ export function useKeepUp({
                 dwellMs,
                 next: next?.play.map((entry) => entry.pitch) ?? [],
             });
+            // A re-render or a walk between ticks can leave the cursor off this beat; it is
+            // put back first, or the light and the verdict land on other notes.
+            const iterator = osmd.cursor.iterator;
+            if (
+                iterator.EndReached ||
+                Math.abs((iterator.currentTimeStamp?.RealValue ?? 0) - current.whole) > 1e-6
+            ) {
+                seekToOrdinal(osmd.cursor, current.position);
+            }
             // Light "play now" only when this step has notes for the practised hand. A
             // hands-separate run leaves the other hand's positions unscored (closeStep
             // skips an empty step), so highlighting them would strand a mark the trail
@@ -339,7 +350,7 @@ export function useKeepUp({
             setRunning(false);
             setStepMs(null);
             setExpected([]);
-            cursor.hide();
+            osmd.cursor.hide();
             setResult(scoreKeepUp(stateRef.current.hits));
             stateRef.current = startKeepUp();
             onFinish();
@@ -385,7 +396,7 @@ export function useKeepUp({
             // with the collected steps, so the painter recolours the right notes — an
             // ornament leaves it where it is, being printed on the note it decorates.
             if (current.advancesCursor) {
-                cursor.next();
+                osmd.cursor.next();
             }
             step += 1;
             centerCursor();

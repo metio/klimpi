@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: The Klimpi Authors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+- date: 2026-12-23
+  entries:
+    - |-
+      **The cursor stays with you when the page changes shape.** Turning your phone,
+      scrolling until the browser bar folds away, or switching the finger numbers or note
+      colours in the middle of a run could make the cursor vanish or jump back to the
+      start. It now stays on the note you had reached, in Practice, Keep up and Listen
+      alike, and a bar you tapped to start from stays chosen.
+
 - date: 2026-12-18
   entries:
     - |-
