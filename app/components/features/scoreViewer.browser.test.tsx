@@ -1912,6 +1912,200 @@ describe("the overlay survives a resize", () => {
     });
 });
 
+describe("the cursor survives a re-render", () => {
+    // Every note is C5, so the one key clears any position and a note's place among the
+    // noteheads is its place in the music.
+    const cs = (bars: number) =>
+        generateDrill({ ...DEFAULT_DRILL, bars, beatsPerBar: 4, low: 72, high: 79 }, () => 0);
+
+    const sheet = () => document.querySelector('[aria-label="T"]') as HTMLElement;
+    const noteheads = () => Array.from(sheet().querySelectorAll(".vf-notehead"));
+
+    // Which noteheads have their centre inside the box, by their place in the music.
+    const notesWithin = (box: DOMRect): number[] =>
+        noteheads().flatMap((head, index) => {
+            const at = head.getBoundingClientRect();
+            const x = at.left + at.width / 2;
+            const y = at.top + at.height / 2;
+            return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+                ? [index]
+                : [];
+        });
+
+    // The notes under each displayed cursor. OSMD replaces its cursor on a render and may
+    // leave the old image behind, so only what a player can see counts.
+    const cursors = () =>
+        Array.from(document.querySelectorAll<HTMLElement>('img[id^="cursorImg"]'))
+            .filter((image) => image.style.display !== "none")
+            .map((image) => notesWithin(image.getBoundingClientRect()));
+
+    // The notes lit as "now sounding" or "play now".
+    const lit = () =>
+        Array.from(sheet().querySelectorAll(`.klimpi-note-halo[fill="${WINDOW_COLOR}"]`)).flatMap(
+            (halo) => notesWithin(halo.getBoundingClientRect()),
+        );
+
+    const strikeC = async () => {
+        const key = await screen.findByLabelText("C 5");
+        fireEvent.pointerDown(key);
+        fireEvent.pointerUp(key);
+    };
+
+    // The shape of mutation OSMD's own resize render makes: a replaced child of the
+    // container it draws into.
+    const wakeObserver = () => {
+        const throwaway = document.createElement("span");
+        sheet().appendChild(throwaway);
+        throwaway.remove();
+    };
+
+    // A resize OSMD answers with a render of its own, which it does only when the
+    // container's width has changed.
+    const resizeSheet = async () => {
+        const before = sheet().querySelector("svg");
+        sheet().style.width = `${sheet().clientWidth - 40}px`;
+        window.dispatchEvent(new Event("resize"));
+        await expect.poll(() => sheet().querySelector("svg") !== before).toBe(true);
+    };
+
+    // The transports light a note and step the cursor to the one after it, so a cursor
+    // that keeps up stands exactly one note ahead of the light. Read at every new note
+    // until the run has passed `until`; the first note read is returned.
+    const followsTo = async (until: number) => {
+        const seen: number[] = [];
+        await expect
+            .poll(
+                () => {
+                    const [note] = lit();
+                    if (note !== undefined && note !== seen.at(-1)) {
+                        expect(lit()).toEqual([note]);
+                        expect(cursors()).toEqual([[note + 1]]);
+                        seen.push(note);
+                    }
+                    return seen.at(-1) ?? -1;
+                },
+                { timeout: 30000, interval: 20 },
+            )
+            .toBeGreaterThanOrEqual(until);
+        expect(seen).toEqual([...seen].sort((a, b) => a - b));
+        return seen[0] as number;
+    };
+
+    it("keeps a practice run's cursor shown and in place when OSMD re-renders itself", async () => {
+        vi.spyOn(Element.prototype, "requestFullscreen").mockResolvedValue(undefined);
+        mount(cs(4), { beatsPerBar: 4, options: { loop: { from: 1, to: 4 } } });
+        fireEvent.click(await awaitReady());
+        for (let note = 0; note < 4; note++) {
+            await strikeC();
+        }
+        await expect.poll(cursors, { timeout: 30000 }).toEqual([[4]]);
+
+        const overlay = () => document.querySelectorAll(".klimpi-bar-selection");
+        await expect.poll(() => overlay().length).toBeGreaterThan(0);
+        for (const rect of overlay()) {
+            rect.remove();
+        }
+        wakeObserver();
+        // The overlay comes back once the observer and what it sets off have run.
+        await expect.poll(() => overlay().length, { timeout: 30000 }).toBeGreaterThan(0);
+
+        expect(cursors()).toEqual([[4]]);
+        await strikeC();
+        await expect.poll(cursors).toEqual([[5]]);
+    });
+
+    it("starts Listen from the tapped bar after OSMD re-renders itself", async () => {
+        mount(cs(4), { beatsPerBar: 4, initialTempo: 40 });
+        await awaitReady();
+        // The page reads the notes once as the piece opens, which walks the cursor.
+        await settle();
+        const head = noteheads()[8]?.getBoundingClientRect() as DOMRect;
+        const at = { clientX: head.left + 2, clientY: head.top + 2 };
+        fireEvent.pointerDown(sheet(), at);
+        fireEvent.click(sheet(), at);
+        expect(cursors()).toEqual([[8]]);
+
+        wakeObserver();
+        await settle();
+        expect(cursors()).toEqual([[8]]);
+
+        fireEvent.click(screen.getByRole("button", { name: m.action_listen() }));
+        expect(lit()).toEqual([8]);
+    });
+
+    it("keeps the cursor with a play-along whose fingering is redrawn as it starts", async () => {
+        vi.spyOn(Element.prototype, "requestFullscreen").mockResolvedValue(undefined);
+        mount(cs(3), { beatsPerBar: 4, initialTempo: 120 });
+        await awaitReady();
+        reveal(m.run_group_practice_title);
+        choose(m.run_pace_label, m.keep_up_toggle);
+        const before = sheet().querySelector("svg");
+        // The redraw waits for a frame, so the run is already counting in when it lands.
+        // The switch itself leaves the page once the run is on stage.
+        toggle(m.action_finger_numbers);
+        fireEvent.click(screen.getByRole("button", { name: m.action_practice() }));
+        expect(sheet().querySelector("svg")).toBe(before);
+        await expect.poll(() => sheet().querySelector("svg") !== before).toBe(true);
+
+        expect(await followsTo(5)).toBe(0);
+        fireEvent.click(screen.getByRole("button", { name: m.action_exit_fullscreen() }));
+        expect(cursors()).toEqual([]);
+    });
+
+    it("keeps the cursor with a play-along when the window is resized under it", async () => {
+        vi.spyOn(Element.prototype, "requestFullscreen").mockResolvedValue(undefined);
+        mount(cs(4), { beatsPerBar: 4, initialTempo: 120 });
+        await awaitReady();
+        reveal(m.run_group_practice_title);
+        choose(m.run_pace_label, m.keep_up_toggle);
+        fireEvent.click(screen.getByRole("button", { name: m.action_practice() }));
+        await followsTo(4);
+        await resizeSheet();
+        // A resize drops the halos, so the light is read again from the next beat on.
+        expect(await followsTo(9)).toBeGreaterThanOrEqual(4);
+        fireEvent.click(screen.getByRole("button", { name: m.action_exit_fullscreen() }));
+        expect(cursors()).toEqual([]);
+    });
+
+    it("keeps the cursor with Listen when the fingering is switched under it", async () => {
+        mount(cs(4), { beatsPerBar: 4, initialTempo: 120 });
+        await awaitReady();
+        fireEvent.click(screen.getByRole("button", { name: m.action_listen() }));
+        await followsTo(4);
+        const before = sheet().querySelector("svg");
+        toggle(m.action_finger_numbers);
+        await expect.poll(() => sheet().querySelector("svg") !== before).toBe(true);
+        expect(await followsTo(9)).toBeGreaterThanOrEqual(4);
+        fireEvent.click(screen.getByRole("button", { name: m.action_listen() }));
+        expect(cursors()).toEqual([]);
+    });
+
+    it("keeps a practice run's cursor when the fingering is redrawn under it", async () => {
+        vi.spyOn(Element.prototype, "requestFullscreen").mockResolvedValue(undefined);
+        mount(cs(4), { beatsPerBar: 4 });
+        await awaitReady();
+        await settle();
+        const before = sheet().querySelector("svg");
+        // The redraw waits for a frame, so the run is five notes in when it lands. The
+        // switch itself leaves the page once the run is on stage.
+        toggle(m.action_finger_numbers);
+        fireEvent.click(screen.getByRole("button", { name: m.action_practice() }));
+        const key = screen.getByLabelText("C 5");
+        for (let note = 0; note < 5; note++) {
+            fireEvent.pointerDown(key);
+            fireEvent.pointerUp(key);
+        }
+        expect(sheet().querySelector("svg")).toBe(before);
+        expect(cursors()).toEqual([[5]]);
+        await expect.poll(() => sheet().querySelector("svg") !== before).toBe(true);
+        await settle();
+
+        expect(cursors()).toEqual([[5]]);
+        await strikeC();
+        await expect.poll(cursors).toEqual([[6]]);
+    });
+});
+
 describe("what a link asks for", () => {
     // The suggestions on Ways to practise hand over the control that does the thing rather
     // than describing it, which only works if the address actually reaches the controls.
