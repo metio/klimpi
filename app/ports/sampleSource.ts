@@ -62,7 +62,8 @@ export interface SampleSource {
     // explicit "use the real piano".
     enable(): Promise<void>;
     // Forget every recording and the manifest with them, freeing the cache. The device
-    // reset calls this too.
+    // reset calls this too. Like `clear`, it stops a whole-pack fetch under way, and nothing
+    // begun before it lands after it.
     forget(): Promise<void>;
     // Fetch the whole pack now rather than a piece at a time. Nothing needs this to play —
     // it exists for the player who is about to be somewhere without a network, and for the
@@ -70,7 +71,8 @@ export interface SampleSource {
     fetchAll(): Promise<void>;
     // Empty the cache but keep using the recorded piano: they arrive again as pieces ask
     // for them. This is the reclaim-the-space button, which is a different thing from
-    // turning the instrument off.
+    // turning the instrument off. A whole-pack fetch under way stops, and nothing begun
+    // before the clear writes to the cache or the state after it.
     clear(): Promise<void>;
     // Told when the state changes, so a panel can redraw without polling.
     subscribe(listener: () => void): () => void;
