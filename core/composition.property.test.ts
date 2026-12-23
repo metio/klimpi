@@ -13,11 +13,13 @@ import {
     type Composition,
     composeTempo,
     decodeComposition,
+    decodeStoredComposition,
     encodeComposition,
     snapTempo,
     toMusicXml,
     toReplayEvents,
 } from "./composition";
+import { MAX_BEATS_PER_BAR } from "./meter";
 import { parseMusicXml } from "./musicxmlParse";
 
 // The codec stores integer-rounded times/velocities, so generating integer fields
@@ -54,6 +56,27 @@ describe("composition codec + engraving properties", () => {
         fc.assert(
             fc.property(arbComposition, (composition) => {
                 expect(decodeComposition(encodeComposition(composition))).toEqual(composition);
+            }),
+        );
+    });
+
+    it("recovers a stored composition whatever finite meter it carries", () => {
+        const arbMeter = fc.oneof(
+            fc.integer({ min: -5, max: 60 }),
+            fc.double({ noNaN: true, noDefaultInfinity: true }),
+        );
+        fc.assert(
+            fc.property(arbComposition, arbMeter, (composition, beatsPerBar) => {
+                const code = encodeComposition({ ...composition, beatsPerBar });
+                const stored = decodeStoredComposition(code);
+                expect(stored).toEqual({ ...composition, beatsPerBar: expect.any(Number) });
+                expect(Number.isInteger(stored?.beatsPerBar)).toBe(true);
+                expect(stored?.beatsPerBar).toBeGreaterThanOrEqual(1);
+                expect(stored?.beatsPerBar).toBeLessThanOrEqual(MAX_BEATS_PER_BAR);
+                const shared = decodeComposition(code);
+                if (shared) {
+                    expect(stored).toEqual(shared);
+                }
             }),
         );
     });

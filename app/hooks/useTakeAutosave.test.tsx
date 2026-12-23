@@ -5,7 +5,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Grade } from "../../core/grade";
-import { beginHold, type Take } from "../../core/takes";
+import { beginHold, fastestTakeOnsets, type Take } from "../../core/takes";
 import { type RunCapture, startCapture } from "../../core/runCapture";
 import { type TakeAutosaveOptions, useTakeAutosave } from "./useTakeAutosave";
 
@@ -44,6 +44,7 @@ function harness(overrides: Partial<TakeAutosaveOptions> = {}) {
     };
     const options: TakeAutosaveOptions = {
         complete: false,
+        partial: { current: false },
         holdingNote: false,
         capture: { current: playedRun() },
         tempo: 100,
@@ -116,6 +117,48 @@ describe("useTakeAutosave", () => {
         const { set, calls } = harness({ ephemeral: true });
         set({ complete: true, ephemeral: true });
         expect(calls.save).not.toHaveBeenCalled();
+    });
+
+    describe("which runs count as complete", () => {
+        // Only a complete take may be raced, and a run that skipped the opening or left
+        // notes out would reach the finish ahead of any full run.
+        it("keeps a run that began partway, but not as a complete take", () => {
+            const { set, saved } = harness({ partial: { current: true } });
+            set({ complete: true });
+            expect(saved).toHaveLength(1);
+            expect(saved[0]?.complete).toBe(false);
+            expect(saved[0]?.letter).toBe("A");
+            expect(fastestTakeOnsets(saved)).toBeNull();
+        });
+
+        it("keeps a run on a thinned reading, but not as a complete take", () => {
+            const { set, saved } = harness({ reduced: true });
+            set({ complete: true });
+            expect(saved).toHaveLength(1);
+            expect(saved[0]?.complete).toBe(false);
+        });
+
+        it("holds the Save button to the same rule", () => {
+            const { set, result, saved } = harness({ partial: { current: true } });
+            set({ complete: true });
+            result.current.saveNow(GRADE);
+            expect(saved.map((take) => take.complete)).toEqual([false, false]);
+        });
+
+        it("reads whether the run was partial when it saves, not when it rendered", () => {
+            const partial = { current: false };
+            const { set, saved } = harness({ partial });
+            partial.current = true;
+            set({ complete: true });
+            expect(saved[0]?.complete).toBe(false);
+        });
+
+        it("counts a whole run of the piece as written", () => {
+            const { set, saved } = harness({ reduced: false });
+            set({ complete: true });
+            expect(saved[0]?.complete).toBe(true);
+            expect(fastestTakeOnsets(saved)).toEqual([0, 500, 1000, 1500]);
+        });
     });
 
     describe("the ways out of a run that still owes a take", () => {

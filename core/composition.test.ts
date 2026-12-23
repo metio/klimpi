@@ -11,6 +11,7 @@ import {
     type Composition,
     composeTempo,
     decodeComposition,
+    decodeStoredComposition,
     encodeComposition,
     MAX_SKETCH_BARS,
     midiFileFor,
@@ -947,6 +948,35 @@ describe("meters the engraver can spell", () => {
     it("refuses a share link carrying an unspellable meter", () => {
         expect(decodeComposition(packToCode([120, 0.001, [0], [100], [60], [90]]))).toBeNull();
         expect(decodeComposition(packToCode([120, 1e9, [0], [100], [60], [90]]))).toBeNull();
+    });
+
+    it("repairs an unspellable meter in a stored take and changes nothing else", () => {
+        const composition = {
+            notes: [{ pitch: 60, startMs: 0, durationMs: 400, velocity: 90 }],
+            tempo: 120,
+            beatsPerBar: 40,
+        };
+        const code = encodeComposition(composition);
+        expect(decodeComposition(code)).toBeNull();
+        expect(decodeStoredComposition(code)).toEqual({ ...composition, beatsPerBar: 4 });
+        expect(
+            decodeStoredComposition(encodeComposition({ ...composition, beatsPerBar: 2.5 })),
+        ).toEqual({ ...composition, beatsPerBar: 3 });
+    });
+
+    it("refuses a stored take with any other defect", () => {
+        const defects = [
+            [120, "4", [0], [400], [60], [90]],
+            [120, null, [0], [400], [60], [90]],
+            [0, 40, [0], [400], [60], [90]],
+            [120, 40, [0], [400], [128], [90]],
+            [120, 40, [0], [], [60], [90]],
+        ];
+        for (const packed of defects) {
+            const code = packToCode(packed);
+            expect(decodeComposition(code)).toBeNull();
+            expect(decodeStoredComposition(code)).toBeNull();
+        }
     });
 
     it("still round-trips a real meter through a link", () => {

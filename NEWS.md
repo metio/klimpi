@@ -8,6 +8,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 23 December 2026
+
+**Your ghost is always a whole run of the piece.** A run you picked up partway
+through, or played on a thinned reading, could become the ghost your next full run
+raced, and it reached the end long before you could. Those runs are still kept in
+Runs, marked as partial, but you no longer race them.
+
+**Runs on a piece with an unusual time signature stay in Runs.** On an imported piece
+with a time signature such as 40/4, a run was reported as saved and then gone the next
+time you opened the page. It now stays, and runs that went missing this way come back.
+
 ## 18 December 2026
 
 **When your device is too full to save, Klimpi says so.** Shelving a piece in a

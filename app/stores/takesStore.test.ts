@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it, vi } from "vitest";
-import type { Composition } from "../../core/composition";
+import { type Composition, encodeComposition } from "../../core/composition";
 import { MAX_TAKES_PER_SONG, type Take } from "../../core/takes";
 import type { KeyValueStore } from "../ports/keyValueStore";
 import { memoryStore } from "../adapters/memoryStore";
@@ -102,6 +102,27 @@ describe("takesStore", () => {
         });
         // The valid entry has an unreadable code, so it's skipped; no throw.
         expect(createTakesStore(kv).list("song")).toEqual([]);
+    });
+
+    it("lists a take again whatever meter it was saved with", () => {
+        const takes = createTakesStore(memoryStore());
+        const composition = { ...comp([0, 500]), beatsPerBar: 40 };
+        expect(takes.save("song", take("1", { composition })).stored).toBe(true);
+        const loaded = takes.list("song");
+        expect(loaded).toHaveLength(1);
+        expect(loaded[0]?.composition).toEqual({ ...composition, beatsPerBar: 4 });
+    });
+
+    it("recovers a stored take whose only defect is its meter", () => {
+        const code = encodeComposition({ ...comp([0, 500]), beatsPerBar: 40 });
+        const kv = memoryStore({
+            "klimpi:takes:song": JSON.stringify([
+                { id: "old", createdAt: 1, letter: "A", complete: true, metrics: null, code },
+            ]),
+        });
+        const loaded = createTakesStore(kv).list("song");
+        expect(loaded.map((t) => t.id)).toEqual(["old"]);
+        expect(loaded[0]?.composition.beatsPerBar).toBe(4);
     });
 
     it("notifies subscribers on save and remove", () => {

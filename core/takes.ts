@@ -3,12 +3,13 @@
 
 import {
     type Composition,
-    decodeComposition,
+    decodeStoredComposition,
     encodeComposition,
     type RecordedNote,
 } from "./composition";
 import { type Grade, parseGrade } from "./grade";
 import type { Hand } from "./matcher";
+import { cleanBeatsPerBar } from "./meter";
 
 // A saved performance of a piece — your own play, kept per song so you can hear it
 // back, download it, and (the fastest one) race it as your ghost. A take IS a
@@ -20,8 +21,8 @@ export type Take = {
     createdAt: number;
     // The grade letter earned on this run, so the list scans at a glance ("Take · B").
     letter: string;
-    // True once the player reached the end of the piece (vs stopped partway) — only a
-    // complete take is eligible to become the race ghost.
+    // True for a whole run of the piece as written: played from the start to the end, with
+    // no notes thinned out. Only a complete take is eligible to become the race ghost.
     complete: boolean;
     // The run's full grade (accuracy/timing/flow/dynamics/score/letter), so past takes
     // can show their metrics, not just the summary letter. Null for a take saved from a
@@ -143,7 +144,9 @@ export function compositionFromRun(
             notes.push({ pitch, startMs: step.startMs, durationMs, velocity: step.velocity });
         }
     });
-    return { notes, tempo, beatsPerBar };
+    // An imported score may claim any positive meter; the take keeps one its notation can
+    // spell.
+    return { notes, tempo, beatsPerBar: cleanBeatsPerBar(beatsPerBar) };
 }
 
 // Decode one stored entry, or null for anything unreadable — a corrupt take is
@@ -153,7 +156,7 @@ export function takeFromStored(entry: unknown): Take | null {
     if (!value || typeof value.id !== "string" || typeof value.code !== "string") {
         return null;
     }
-    const composition = decodeComposition(value.code);
+    const composition = decodeStoredComposition(value.code);
     if (!composition) {
         return null;
     }

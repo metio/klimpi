@@ -126,6 +126,17 @@ describe("compositionFromRun", () => {
         velocity,
     });
 
+    it.each([
+        [40, 4],
+        [2.5, 3],
+        [7, 7],
+    ])("gives a run in %s beats to the bar a meter that decodes again: %s", (meter, expected) => {
+        const composition = compositionFromRun([step([60], 0)], 100, meter);
+        expect(composition.beatsPerBar).toBe(expected);
+        const stored = takeToStored(take("1", { composition }));
+        expect(takeFromStored(stored)?.composition).toEqual(composition);
+    });
+
     it("uses the real key-hold length when a run captured one", () => {
         // The gap to the next onset is 300ms, but the key was only held 90ms — a clipped
         // staccato — so the note keeps its actual length rather than smearing to the gap.

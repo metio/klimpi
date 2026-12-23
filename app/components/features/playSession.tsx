@@ -911,6 +911,8 @@ function usePlaySessionValue({
     const takes = useTakeAutosave({
         complete: matcher.complete,
         holdingNote,
+        partial: recorder.partial,
+        reduced: reading.reduction !== "",
         ephemeral,
         capture: recorder.capture,
         tempo,
