@@ -27,6 +27,11 @@ function xml(title = "Test", beats = 4): string {
     return `<?xml version="1.0"?><score-partwise><work><work-title>${title}</work-title></work><identification><creator type="composer">Bach</creator></identification><part id="P1"><measure number="1"><attributes><time><beats>${beats}</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>`;
 }
 
+// The same score with the composer line taken out, as a MusicXML export without one is.
+function xmlWithoutComposer(title = "Test"): string {
+    return xml(title).replace(/<identification>.*<\/identification>/, "");
+}
+
 // Without a DOM in the node project, the codec answers null and readScoreMeta
 // takes its text pass — the same route the static prerender uses.
 const codec: XmlCodec = { parse: () => null, serialize: () => "" };
@@ -279,5 +284,38 @@ describe("pack backup", () => {
         const result = importScoresPack(other, codec, pack);
         expect(result.imported).toBe(1);
         expect(loadUserScores(other).map((s) => s.id)).toEqual(["keep"]);
+    });
+
+    // The composer field is the player's to edit, so the bundle's value wins over whatever
+    // the MusicXML names, including when the player cleared it.
+    it.each([
+        [
+            "over a score whose MusicXML names no composer",
+            xmlWithoutComposer("Keep"),
+            "Clara Schumann",
+        ],
+        ["over a different composer in the MusicXML", xml("Keep"), "Clara Schumann"],
+        ["when the player cleared it", xml("Keep"), ""],
+    ])("keeps the composer the player typed %s", (_case, source, typed) => {
+        saveUserScore(kv, { ...buildScore(codec, source, []), composer: typed });
+        const other = memoryStore();
+        importScoresPack(other, codec, exportAllPack(kv));
+        expect(loadUserScores(other)[0]?.composer).toBe(typed);
+    });
+
+    it("keeps a typed composer when the backup is restored over the same library", () => {
+        saveUserScore(kv, { ...buildScore(codec, xml("Keep"), []), composer: "Clara Schumann" });
+        importScoresPack(kv, codec, exportAllPack(kv));
+        expect(loadUserScores(kv)[0]?.composer).toBe("Clara Schumann");
+    });
+
+    it("reads the composer from the MusicXML when a bundle names none", () => {
+        const pack = JSON.stringify({
+            format: "klimpi-scores",
+            version: 1,
+            scores: [{ id: "keep", title: "Keep", xml: xml("Keep") }],
+        });
+        importScoresPack(kv, codec, pack);
+        expect(loadUserScores(kv)[0]?.composer).toBe("Bach");
     });
 });

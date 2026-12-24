@@ -212,7 +212,9 @@ export function importScoresPack(
         scores.set(packScore.id, {
             id: packScore.id,
             title: packScore.title || meta.title,
-            composer: meta.composer,
+            // The bundle carries the composer the player typed, which may differ from or
+            // clear what the MusicXML names; an older bundle without one falls back to it.
+            composer: packScore.composer ?? meta.composer,
             description: packScore.description ?? "",
             xml: packScore.xml,
             tempo: packScore.tempo ?? meta.tempo,
