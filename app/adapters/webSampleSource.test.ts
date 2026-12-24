@@ -52,6 +52,9 @@ function world(
         // recording to answer.
         manifest?: SampleManifest;
         warmOnStart?: boolean;
+        // Holds chosen requests until the test lets them answer, so it can act while a
+        // fetch is still on the wire.
+        delay?: (url: string) => Promise<void> | undefined;
     } = {},
 ) {
     const pack = options.manifest ?? MANIFEST;
@@ -59,6 +62,7 @@ function world(
     const fetcher = (async (input: RequestInfo | URL) => {
         const url = String(input);
         asked.push(url);
+        await options.delay?.(url);
         if (url.endsWith("manifest.json")) {
             return options.failManifest
                 ? new Response("no", { status: 404 })
@@ -313,5 +317,138 @@ describe("webSampleSource", () => {
         stop();
         await source.forget();
         expect(seen.at(-1)).toBe(1);
+    });
+
+    describe("a fetch under way when the space is given back", () => {
+        // Two batches exactly, so the second is the one a clear or a forget must stop.
+        const pack: SampleManifest = {
+            ...MANIFEST,
+            notes: Array.from({ length: 12 }, (_, at) => ({ ...REGION, file: `n${at}.opus` })),
+            releases: [],
+        };
+        const gate = () => {
+            let open!: () => void;
+            const shut = new Promise<void>((resolve) => {
+                open = resolve;
+            });
+            return { shut, open };
+        };
+        const emptying = (held: Map<string, Response>) =>
+            vi.stubGlobal("caches", {
+                delete: async () => {
+                    held.clear();
+                    return true;
+                },
+            });
+        const recordings = (asked: string[]) => asked.filter((url) => url.endsWith(".opus"));
+
+        it("stops when the instrument is turned off", async () => {
+            const { cache, held } = fakeCache();
+            emptying(held);
+            try {
+                const { shut, open } = gate();
+                const { source, asked } = world({
+                    cache,
+                    manifest: pack,
+                    delay: (url) => (url.endsWith(".opus") ? shut : undefined),
+                });
+                const run = source.fetchAll();
+                await vi.waitFor(() => expect(recordings(asked)).toHaveLength(6));
+                await source.forget();
+                open();
+                await run;
+                expect(recordings(asked)).toHaveLength(6);
+                expect(source.state()).toMatchObject({
+                    enabled: false,
+                    held: 0,
+                    wanted: 0,
+                    loading: false,
+                });
+                expect(held.size).toBe(0);
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it("stops when the recordings are cleared, and keeps the instrument", async () => {
+            const { cache, held } = fakeCache();
+            emptying(held);
+            try {
+                const { shut, open } = gate();
+                const { source, asked } = world({
+                    cache,
+                    manifest: pack,
+                    delay: (url) => (url.endsWith(".opus") ? shut : undefined),
+                });
+                const run = source.fetchAll();
+                await vi.waitFor(() => expect(recordings(asked)).toHaveLength(6));
+                await source.clear();
+                open();
+                await run;
+                expect(recordings(asked)).toHaveLength(6);
+                expect(source.state()).toMatchObject({ enabled: true, held: 0, ready: 0 });
+                expect(source.manifest()).not.toBeNull();
+                expect(held.size).toBe(0);
+
+                asked.length = 0;
+                await source.fetchAll();
+                expect(recordings(asked)).toHaveLength(12);
+                expect(source.state()).toMatchObject({ held: 12, loading: false });
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it("fetches nothing when the instrument went off before it began", async () => {
+            const { cache } = fakeCache();
+            const { source, asked } = world({ cache, manifest: pack, enabled: false });
+            await source.fetchAll();
+            expect(asked).toEqual([]);
+        });
+
+        it("lets a piece prepared after a clear keep its recording", async () => {
+            const { cache, held } = fakeCache();
+            emptying(held);
+            try {
+                const { shut, open } = gate();
+                const { source, asked } = world({
+                    cache,
+                    delay: (url) => (url.endsWith("C4v4.opus") ? shut : undefined),
+                });
+                const first = source.prepare([NOTE]);
+                await vi.waitFor(() => expect(recordings(asked)).toHaveLength(1));
+                await source.clear();
+                const second = source.prepare([NOTE]);
+                await vi.waitFor(() => expect(recordings(asked)).toHaveLength(2));
+                open();
+                await Promise.all([first, second]);
+                expect(source.bufferFor(REGION)).not.toBeNull();
+                expect(source.state()).toMatchObject({ ready: 1, held: 1 });
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it("ends with a manifest when the instrument is turned off and on during its first load", async () => {
+            const { cache, held } = fakeCache();
+            emptying(held);
+            try {
+                const { shut, open } = gate();
+                const { source, asked } = world({
+                    cache,
+                    delay: (url) => (url.endsWith("manifest.json") ? shut : undefined),
+                });
+                await vi.waitFor(() => expect(asked).toHaveLength(1));
+                await source.forget();
+                const back = source.enable();
+                open();
+                await back;
+                expect(asked.filter((url) => url.endsWith("manifest.json"))).toHaveLength(2);
+                expect(source.manifest()).not.toBeNull();
+                expect(source.state().wanted).toBe(1);
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        });
     });
 });

@@ -14,6 +14,11 @@
       with a time signature such as 40/4, a run was reported as saved and then gone the next
       time you opened the page. New runs now stay. Of the runs that already went missing, at
       most the latest one on each piece comes back.
+    - |-
+      **Clearing the grand piano stops a download under way.** If you pressed Fetch all and
+      then cleared the recordings or turned the grand piano off, Klimpi kept downloading the
+      rest of the pack and filled the space back up. Clearing or switching off now stops the
+      download where it is.
 
 - date: 2026-12-18
   entries:

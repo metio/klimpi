@@ -73,6 +73,11 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
     // One in-flight fetch per recording: a piece whose notes repeat asks for the same file
     // many times in the same instant, and a cache miss must not become twenty requests.
     const inFlight = new Map<string, Promise<void>>();
+    // Bumped by every clear and forget, before either awaits anything. Work cannot be
+    // cancelled once its requests are on the wire, so each operation captures the epoch it
+    // began in and drops what it would write once the epoch has moved: nothing begun before a
+    // clear or a forget writes to the cache, the buffers or the state after it.
+    let epoch = 0;
 
     const announce = () => {
         for (const listener of listeners) {
@@ -119,11 +124,17 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
     // From the cache if it is there, from the network if it is not, and into the cache
     // either way. Returns null rather than throwing: a recording that will not arrive is a
     // note the synth plays.
-    async function bytesFor(path: string): Promise<ArrayBuffer | null> {
+    async function bytesFor(path: string, at: number): Promise<ArrayBuffer | null> {
         const url = `${options.baseUrl}/${path}`;
         const store = await cache();
+        if (at !== epoch) {
+            return null;
+        }
         try {
             const hit = await store?.match(url);
+            if (at !== epoch) {
+                return null;
+            }
             if (hit) {
                 return await hit.arrayBuffer();
             }
@@ -136,7 +147,10 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
             // write — storage full, a private window — must not cost the recording the
             // network has just delivered, or the real piano never sounds on that device.
             try {
-                await store?.put(url, response);
+                // A stale fetch keeps its bytes out of a cache that was emptied after it began.
+                if (at === epoch) {
+                    await store?.put(url, response);
+                }
             } catch {
                 // Fetched again next time; played now.
             }
@@ -149,13 +163,16 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
     // How many recordings this device is already holding. One listing of the cache, not a
     // read of every object: the count is what a player can act on, and reading six hundred
     // bodies to add up their bytes would cost more than the answer is worth.
-    async function countHeld(): Promise<void> {
+    async function countHeld(at: number): Promise<void> {
         const store = await cache();
         if (!store) {
             return;
         }
         try {
             const keys = await store.keys();
+            if (at !== epoch) {
+                return;
+            }
             settle({ held: keys.filter((request) => request.url.endsWith(".opus")).length });
         } catch {
             // A cache that will not list is one this figure simply cannot report.
@@ -170,39 +187,52 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
         if (manifest) {
             return Promise.resolve(manifest);
         }
-        manifestInFlight ??= fetchManifest().finally(() => {
-            manifestInFlight = null;
-        });
+        if (!manifestInFlight) {
+            const load = fetchManifest(epoch).finally(() => {
+                if (manifestInFlight === load) {
+                    manifestInFlight = null;
+                }
+            });
+            manifestInFlight = load;
+        }
         return manifestInFlight;
     }
 
-    async function fetchManifest(): Promise<SampleManifest | null> {
-        const bytes = await bytesFor("manifest.json");
+    async function fetchManifest(at: number): Promise<SampleManifest | null> {
+        const bytes = await bytesFor("manifest.json", at);
         if (!bytes) {
             return null;
         }
+        let parsed: SampleManifest;
         try {
-            manifest = JSON.parse(new TextDecoder().decode(bytes)) as SampleManifest;
+            parsed = JSON.parse(new TextDecoder().decode(bytes)) as SampleManifest;
         } catch {
             return null;
         }
-        settle({ wanted: packFiles(manifest).length });
-        return manifest;
+        if (at !== epoch) {
+            return null;
+        }
+        manifest = parsed;
+        settle({ wanted: packFiles(parsed).length });
+        return parsed;
     }
 
-    async function decode(region: SampleRegion): Promise<void> {
+    async function decode(region: SampleRegion, at: number): Promise<void> {
         if (buffers.has(region.file) || inFlight.has(region.file)) {
             await inFlight.get(region.file);
             return;
         }
         const work = (async () => {
-            const bytes = await bytesFor(region.file);
+            const bytes = await bytesFor(region.file, at);
             const context = await options.context();
             if (!bytes || !context) {
                 return;
             }
             try {
                 const decoded = await context.decodeAudioData(bytes);
+                if (at !== epoch) {
+                    return;
+                }
                 buffers.set(region.file, decoded);
                 settle({ ready: buffers.size });
             } catch {
@@ -213,7 +243,10 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
         try {
             await work;
         } finally {
-            inFlight.delete(region.file);
+            // A clear in between handed the file to a later decode; that one is not ours.
+            if (inFlight.get(region.file) === work) {
+                inFlight.delete(region.file);
+            }
         }
     }
 
@@ -223,7 +256,7 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
     // and the first piece would pay for a round trip already owed.
     if (state.enabled && (options.warmOnStart ?? true)) {
         const done = begin();
-        void Promise.all([loadManifest(), countHeld()]).finally(done);
+        void Promise.all([loadManifest(), countHeld(epoch)]).finally(done);
     }
 
     return {
@@ -238,10 +271,11 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
             if (!state.enabled || notes.length === 0) {
                 return;
             }
+            const at = epoch;
             // The manifest first, always: it is what turns a note into a recording, and on
             // any page load it is not here yet.
             const found = await loadManifest();
-            if (!found) {
+            if (!found || at !== epoch) {
                 return;
             }
             const done = begin();
@@ -251,17 +285,19 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
                 // and a note whose recording arrives after the knock behind it is a piano
                 // that clicks before it sounds. The extras follow once the notes are in.
                 await Promise.all(
-                    regionsNeeded(found.notes, notes).map((region) => decode(region)),
+                    regionsNeeded(found.notes, notes).map((region) => decode(region, at)),
                 );
                 // The key-off knock has to be decoded before the key comes up — at most a
                 // second after it went down — so it is fetched with the passage rather than
                 // at the moment of release, which would always be too late.
                 await Promise.all(
                     EXTRA_KINDS.flatMap((kind) =>
-                        regionsNeeded(found.releases, notes, kind).map((region) => decode(region)),
+                        regionsNeeded(found.releases, notes, kind).map((region) =>
+                            decode(region, at),
+                        ),
                     ),
                 );
-                await countHeld();
+                await countHeld(at);
             } finally {
                 done();
             }
@@ -269,9 +305,10 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
         async enable() {
             options.remember(true);
             settle({ enabled: true });
+            const at = epoch;
             const done = begin();
             try {
-                await Promise.all([loadManifest(), countHeld()]);
+                await Promise.all([loadManifest(), countHeld(at)]);
             } finally {
                 done();
             }
@@ -283,20 +320,31 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
         // Fetched into the cache and not decoded. Decoding the pack would mean holding every
         // recording in memory at once for a benefit that lasts until the tab closes, whereas
         // the cache is the part that survives the flight this button exists for.
+        // The epoch is taken before the manifest, because the panel calls this only once
+        // storage persistence has answered, and the switch may have gone off in between.
         async fetchAll() {
+            const at = epoch;
+            if (!state.enabled) {
+                return;
+            }
             const found = await loadManifest();
-            if (!found) {
+            if (!found || at !== epoch || !state.enabled) {
                 return;
             }
             const done = begin();
             try {
                 const files = packFiles(found);
-                for (let at = 0; at < files.length; at += BATCH) {
-                    await Promise.all(files.slice(at, at + BATCH).map((file) => bytesFor(file)));
+                for (let from = 0; from < files.length; from += BATCH) {
+                    if (at !== epoch) {
+                        return;
+                    }
+                    await Promise.all(
+                        files.slice(from, from + BATCH).map((file) => bytesFor(file, at)),
+                    );
                     // Counted from the cache each batch rather than tallied here, so the
                     // figure stays what the device actually holds even if a fetch failed or
                     // the browser evicted something mid-run.
-                    await countHeld();
+                    await countHeld(at);
                 }
             } finally {
                 done();
@@ -306,11 +354,17 @@ export function webSampleSource(options: WebSampleOptions): SampleSource {
         // this one leaves the manifest and the choice alone, so the recordings simply start
         // arriving again with the next piece.
         async clear() {
+            epoch += 1;
+            manifestInFlight = null;
+            inFlight.clear();
             buffers.clear();
             await dropCaches();
             settle({ ready: 0, held: 0 });
         },
         async forget() {
+            epoch += 1;
+            manifestInFlight = null;
+            inFlight.clear();
             options.remember(false);
             buffers.clear();
             manifest = null;

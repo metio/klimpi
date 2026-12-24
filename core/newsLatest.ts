@@ -21,6 +21,10 @@ export const LATEST_RELEASES: Release[] = [
                 body: "**Runs on a piece with an unusual time signature stay in Runs.** On an imported piece\nwith a time signature such as 40/4, a run was reported as saved and then gone the next\ntime you opened the page. New runs now stay. Of the runs that already went missing, at\nmost the latest one on each piece comes back.",
                 twip: true,
             },
+            {
+                body: "**Clearing the grand piano stops a download under way.** If you pressed Fetch all and\nthen cleared the recordings or turned the grand piano off, Klimpi kept downloading the\nrest of the pack and filled the space back up. Clearing or switching off now stops the\ndownload where it is.",
+                twip: true,
+            },
         ],
     },
     {
