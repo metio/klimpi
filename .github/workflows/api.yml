@@ -59,7 +59,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with:
                   persist-credentials: false
-            - uses: metio/ci/breto@a109621e5868da04d3c28903cd0bdf4e43aa6cf5 # 2026.12.21113050
+            - uses: metio/ci/breto@e86c01cfbd315ad1e1fc460c7e22eed6a37a2269 # 2026.12.27043413
               with:
                   registries: github:metio/toolchains
             # The same gate the pull request ran. A deploy that skips it is a deploy that
