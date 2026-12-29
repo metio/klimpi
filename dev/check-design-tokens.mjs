@@ -40,6 +40,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { literals } from "./classLiterals.mjs";
 import { paletteGaps, tokenLayers } from "./tokenLayers.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -134,28 +135,6 @@ function walk(dir) {
     return out;
 }
 
-// Class lists only. A template literal contributes each static chunk separately
-// so a `${…}` boundary cannot merge two class lists into one.
-function classLists(src) {
-    const out = [];
-    const re =
-        /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\$]|\\.|\$(?!\{))*(?:\$\{(?:[^{}]|\{[^{}]*\})*\}(?:[^`\\$]|\\.|\$(?!\{))*)*)`/g;
-    for (const hit of src.matchAll(re)) {
-        if (hit[0].startsWith("/")) continue;
-        if (hit[3] === undefined) {
-            out.push({ text: hit[1] ?? hit[2], offset: hit.index });
-            continue;
-        }
-        let cursor = 0;
-        for (const interp of hit[3].matchAll(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g)) {
-            out.push({ text: hit[3].slice(cursor, interp.index), offset: hit.index });
-            cursor = interp.index + interp[0].length;
-        }
-        out.push({ text: hit[3].slice(cursor), offset: hit.index });
-    }
-    return out;
-}
-
 const used = new Set();
 for (const file of [...walk(join(root, "app")), ...walk(join(root, "core"))]) {
     const rel = file.slice(root.length + 1);
@@ -164,7 +143,7 @@ for (const file of [...walk(join(root, "app")), ...walk(join(root, "core"))]) {
     for (const name of light.keys()) {
         if (new RegExp(`[-:]${name}(?![\\w-])`).test(src)) used.add(name);
     }
-    for (const { text, offset } of rel.endsWith(".svg") ? [] : classLists(src)) {
+    for (const { text, offset } of rel.endsWith(".svg") ? [] : literals(src)) {
         const classes = text.split(/\s+/).filter(Boolean);
         for (const token of classes) {
             const state = STATE_UTILITY.exec(token);

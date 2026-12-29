@@ -94,11 +94,13 @@ the narrow hook (`useStore()`) so a component declares exactly what it depends o
 ## What `dependency-cruiser` does and does not catch
 
 It reads the import graph, so it enforces the *edges*: no cycles, `core` importing nothing
-above it, `ports` staying implementation-free, each layer pointing down. It cannot see a
-reference to a global (`localStorage`, `document`, `fetch`) because that is not an import —
-those are checked by `dev/check-globals.mjs` (part of `npm run arch`), which pins each
-confined global to the adapter allowed to touch it: `localStorage` to the browser store,
-`DOMParser`/`XMLSerializer` to the XML codec, `requestMIDIAccess` to the Web MIDI adapter,
-`AudioContext` to the audio engine. Core notation functions take the codec as a parameter,
+above it and no Node built-in, `ports` staying implementation-free, each layer pointing
+down. It cannot see a reference to a global (`localStorage`, `document.cookie`, `fetch`)
+because that is not an import — those are checked by `dev/check-globals.mjs` (part of
+`npm run arch`), which pins each confined global to the adapters allowed to touch it:
+`localStorage` to the browser store, `document.cookie` to the browser cookie adapter,
+`fetch` to the HTTP fetcher and the sample source, `DOMParser`/`XMLSerializer` to the XML
+codec, `requestMIDIAccess` to the Web MIDI adapter, `AudioContext` to the audio engine and
+the microphone pitch adapter. Core notation functions take the codec as a parameter,
 so they run identically in the browser, in Node tooling (a linkedom-backed codec), and in
 tests.

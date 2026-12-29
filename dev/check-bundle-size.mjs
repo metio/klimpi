@@ -14,7 +14,7 @@
 // is budgeted apart from our own code — that keeps an app-code regression visible
 // instead of lost behind OSMD's bulk.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { builtLocales, requireSingleLocaleBuild } from "./single-locale-build.mjs";
 
@@ -25,6 +25,10 @@ const DIR = `${CLIENT}/assets`;
 // the deploy ships it. The shared guard rejects an all-locales tree and names the
 // command that produces the right one.
 requireSingleLocaleBuild("the size gate");
+if (!existsSync(DIR)) {
+    console.error(`${DIR} is missing — run ci-build first`);
+    process.exit(1);
+}
 
 const VENDOR = /opensheetmusicdisplay/;
 // Chunks fetched only by a rare, deliberate act — the export encoders (the WebCodecs
