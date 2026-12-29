@@ -24,6 +24,10 @@ const CONFINED = {
     // exists and because re-asking nags the player in the browsers that prompt. So a
     // request made outside the adapter shows up here.
     persisted: ["app/adapters/webStoragePersistence.ts"],
+    // The network is reached through the Fetcher port. The sample source is a port's
+    // adapter in its own right and falls back to the global itself: it keeps recordings in
+    // Cache Storage, which takes a full Response, and the Fetcher port promises less.
+    fetch: ["app/adapters/httpFetcher.ts", "app/adapters/webSampleSource.ts"],
     DOMParser: ["app/adapters/domXmlCodec.ts"],
     XMLSerializer: ["app/adapters/domXmlCodec.ts"],
     requestMIDIAccess: ["app/adapters/webMidi.ts"],
@@ -107,6 +111,7 @@ const CONFINED = {
 
 // What to do instead, when the remedy is not "use the port/adapter".
 const REMEDIES = {
+    fetch: "take the Fetcher from the services context (app/ports/fetcher.ts)",
     localizeHref: "build the URL with localizedHref() from app/components/ui/href.ts",
 };
 

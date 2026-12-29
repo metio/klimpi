@@ -11,9 +11,9 @@
 //              └────────┴───────┴────────┘            dev/ and the build config
 //                                                     depend down on core too)
 //
-// core/ is pure domain — no React, no OSMD, no I/O. Side effects live behind ports
-// (interfaces) implemented by adapters, so the units that use them stay testable
-// with fakes. These rules catch a dependency that would flow the wrong way; a rule
+// core/ is pure domain — no React, no OSMD, no Node built-ins, no I/O. Side effects
+// live behind ports (interfaces) implemented by adapters, so the units that use them
+// stay testable with fakes. These rules catch a dependency that would flow the wrong way; a rule
 // whose folder does not exist yet lies dormant until the folder lands, at which
 // point it starts guarding. Browser globals (localStorage & friends) are not
 // imports, so dependency-cruiser cannot see them — dev/check-globals.mjs confines
@@ -35,19 +35,34 @@ module.exports = {
             name: "core-stays-pure",
             comment:
                 "core/ is the pure domain layer: it may depend on nothing but itself. No React, no " +
-                "OpenSheetMusicDisplay, and no reaching up into app/. Extract the pure half instead. " +
+                "OpenSheetMusicDisplay, and no reaching into app/, dev/ or worker/, which all consume " +
+                "it. Extract the pure half instead. " +
                 "Tests are exempt — a browser test may render a pure module through OSMD to verify it.",
             severity: "error",
             from: { path: "^core/", pathNot: "\\.(test|stories)\\.[jt]sx?$" },
             to: {
                 path: [
                     "^app/",
+                    "^dev/",
+                    "^worker/",
                     "node_modules/react/",
                     "node_modules/react-dom/",
                     "node_modules/react-router/",
                     "node_modules/opensheetmusicdisplay/",
                 ],
             },
+        },
+        {
+            name: "core-reads-no-node-builtins",
+            comment:
+                "core/ does no I/O and runs in a browser and in workerd as well as in Node, so a " +
+                "Node built-in (fs, path, crypto, …) has no place in it: the caller reads the " +
+                "file and passes the contents in. Named by dependency type rather than by path, " +
+                "because pure npm packages such as fflate are legitimate. Tests are exempt — " +
+                "they read fixtures.",
+            severity: "error",
+            from: { path: "^core/", pathNot: "\\.(test|stories)\\.[jt]sx?$" },
+            to: { dependencyTypes: ["core"] },
         },
         {
             name: "ports-are-interfaces",
@@ -94,7 +109,7 @@ module.exports = {
             comment:
                 "app/components/ui/ are pure presentational primitives: props in, elements out. They " +
                 "may compose core + other ui + react, but never stores, adapters, contexts, effectful " +
-                "hooks or the legacy lib/.",
+                "hooks, the feature components built from them or the legacy lib/.",
             severity: "error",
             from: { path: "^app/components/ui/", pathNot: "\\.(test|stories)\\.[jt]sx?$" },
             to: {
@@ -103,10 +118,31 @@ module.exports = {
                     "^app/adapters/",
                     "^app/hooks/",
                     "^app/contexts/",
+                    "^app/components/features/",
                     "^app/routes/",
                     "^app/lib/",
                 ],
             },
+        },
+        {
+            name: "features-point-down",
+            comment:
+                "app/components/features/ are containers a route composes; one that imports a " +
+                "route ties itself to a single page and drags that page's chunk in wherever it is " +
+                "used. What both need belongs in a feature, a hook or core.",
+            severity: "error",
+            from: { path: "^app/components/features/", pathNot: "\\.(test|stories)\\.[jt]sx?$" },
+            to: { path: "^app/routes/" },
+        },
+        {
+            name: "hooks-point-down",
+            comment:
+                "app/hooks/ bind stores and adapters into the component lifecycle for the features " +
+                "and routes above them, so a hook must not import either. The ui primitives are " +
+                "allowed: they are pure, and a hook may hand one back.",
+            severity: "error",
+            from: { path: "^app/hooks/", pathNot: "\\.(test|stories)\\.[jt]sx?$" },
+            to: { path: ["^app/components/features/", "^app/routes/"] },
         },
         {
             name: "adapters-only-at-the-composition-root",
