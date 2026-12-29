@@ -441,8 +441,10 @@ export function difficultyOf(doc: Document, hands: Hands): number {
 
 export type Category = "scale" | "arpeggio" | "chords" | "piece";
 
-// Scales, arpeggios and chord sets are recognised by their catalogue id prefix;
-// everything else is a piece.
+// The category an id spells out, for a score that names none itself: scales, arpeggios and
+// chord sets are recognised by the prefix buildExerciseId gives them, and everything else
+// is a piece. An exercise the manifest lists has a fingerprint for an id, which spells
+// nothing, so it has to name its category.
 export function categoryOf(id: string): Category {
     if (id.startsWith("scale-")) {
         return "scale";
@@ -502,6 +504,10 @@ export const pieceBoundaries: readonly number[] = GRADE_THRESHOLDS.piece;
 // keying by anything else — a title slug, say — makes distinct scores collide onto one
 // measure.
 //
+// The grade is left out of the cache and placed on each call from the cached cost, because
+// it also depends on the category the caller names: held with the rest, the first caller's
+// category would decide the grade for every later one.
+//
 // One parse matters because the fingering search is the expensive half of the model:
 // remeasuring the catalogue's costs takes about half an hour. Read separately, the grade,
 // the cost and the incipit each opened the document again, and the grade ran the search
@@ -516,9 +522,25 @@ export type ScoreMeasure = {
     incipit: Incipit | null;
 };
 
-const measureCache = new Map<string, ScoreMeasure>();
+type NotesMeasure = Omit<ScoreMeasure, "grade">;
 
-export function measureScore(codec: XmlCodec, id: string, xml: string): ScoreMeasure {
+const measureCache = new Map<string, NotesMeasure>();
+
+export function measureScore(
+    codec: XmlCodec,
+    id: string,
+    xml: string,
+    category: Category = categoryOf(id),
+): ScoreMeasure {
+    const measure = measureNotes(codec, id, xml);
+    // No fingerable notes means an empty or unreadable score, not the gentlest piece — a
+    // real in-hand line also costs ~0. Grade it at the top so it can't pad the beginner
+    // pools, distinguishing it from a measured-easy cost of 0.
+    const grade = measure.notes === 0 ? MAX_GRADE : gradeForCost(measure.cost, category);
+    return { grade, ...measure };
+}
+
+function measureNotes(codec: XmlCodec, id: string, xml: string): NotesMeasure {
     const cached = measureCache.get(id);
     if (cached !== undefined) {
         return cached;
@@ -526,20 +548,16 @@ export function measureScore(codec: XmlCodec, id: string, xml: string): ScoreMea
     const doc = codec.parse(xml);
     const hands = doc ? positionsOf(doc) : noHands();
     const notes = hands.right.length + hands.left.length;
-    // No fingerable notes means an empty or unreadable score, not the gentlest piece — a
-    // real in-hand line also costs ~0. Grade it at the top so it can't pad the beginner
-    // pools, distinguishing it from a measured-easy cost of 0.
     const cost = doc && notes > 0 ? difficultyOf(doc, hands) : 0;
-    const grade = notes === 0 ? MAX_GRADE : gradeForCost(cost, categoryOf(id));
-    const measure = { grade, cost, notes, incipit: doc ? incipitOf(doc) : null };
+    const measure = { cost, notes, incipit: doc ? incipitOf(doc) : null };
     measureCache.set(id, measure);
     return measure;
 }
 
 // A score's 1–8 grade: its fingering-cost difficulty placed against its category's
-// thresholds. Memoised by id like measureScore, of which it is one field.
-export function gradeOf(codec: XmlCodec, id: string, xml: string): number {
-    return measureScore(codec, id, xml).grade;
+// thresholds. One field of measureScore, so the notes are measured once per id.
+export function gradeOf(codec: XmlCodec, id: string, xml: string, category?: Category): number {
+    return measureScore(codec, id, xml, category).grade;
 }
 
 function gradeForCost(cost: number, category: Category): number {

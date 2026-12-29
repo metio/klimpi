@@ -14,6 +14,10 @@ export const LATEST_RELEASES: Release[] = [
         label: null,
         entries: [
             {
+                body: "**Scales, arpeggios and chords show their real grade.** Nearly every one of them said\nGrade 1 on its own page, whatever grade the library listed it under. The B major\nscale, a grade 7, was one of them. The page now shows the same grade as the library,\nand tapping it opens the shelf the exercise is on.",
+                twip: true,
+            },
+            {
                 body: '**"Last played" counts days the way you do.** On the Stats page, a piece you played\nlate last night said "Played today" the next morning, and one from the night before\nlast said one day ago. The repertoire list now counts calendar days, so last night is\nyesterday.',
                 twip: true,
             },

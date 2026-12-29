@@ -181,6 +181,7 @@ export function ReviewSession() {
                             key={score.id}
                             id={score.id}
                             xml={score.xml}
+                            category={score.category}
                             title={score.title}
                             initialTempo={score.tempo}
                             beatsPerBar={score.beatsPerBar}

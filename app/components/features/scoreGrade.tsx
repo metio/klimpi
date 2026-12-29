@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Klimpi Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { gradeOf } from "../../../core/scoreDifficulty";
+import { type Category, gradeOf } from "../../../core/scoreDifficulty";
 import { easiestWayIn, type Reach } from "../../../core/reach";
 import { useXmlCodec } from "../../contexts/services";
 import { LocalizedLink as Link } from "../ui/localizedLink";
@@ -35,9 +35,17 @@ export function GradeChip({ grade, className }: { grade: number; className?: str
 // and filter for it by hand. The shelf is a page, so the number can simply be the door to
 // it — and it gives the piece pages, which are the deepest and most numerous on the site,
 // a link back up to something worth crawling.
-export function ScoreGradeLink({ id, xml }: { id: string; xml: string }) {
+export function ScoreGradeLink({
+    id,
+    xml,
+    category,
+}: {
+    id: string;
+    xml: string;
+    category?: Category;
+}) {
     const xmlCodec = useXmlCodec();
-    const grade = gradeOf(xmlCodec, id, xml);
+    const grade = gradeOf(xmlCodec, id, xml, category);
     return (
         <Link
             to={`/music/grade/${grade}/`}

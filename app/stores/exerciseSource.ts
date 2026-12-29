@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DEFAULT_SONG_SOURCE } from "../../core/attribution";
-import { type ExerciseConfig, generateExercise, parseExerciseId } from "../../core/exerciseGen";
+import {
+    buildExerciseId,
+    type ExerciseConfig,
+    generateExercise,
+    parseExerciseId,
+} from "../../core/exerciseGen";
+import { categoryOf } from "../../core/scoreDifficulty";
 import type { Fetcher } from "../ports/fetcher";
 import { cachedManifest, fetchMxlXml, type ResolvedScore } from "./manifest";
 import type { ExerciseMeta } from "../../core/catalogMeta";
@@ -47,6 +53,9 @@ function generatedExercise(
         tempo,
         beatsPerBar,
         license: "CC0-1.0",
+        // Read off the config, since a manifest exercise's own id is a fingerprint. This is
+        // the category the bake grades it in, so the page and the shelves agree.
+        category: categoryOf(buildExerciseId(config)),
         bundled: true,
     };
 }
