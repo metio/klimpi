@@ -17,6 +17,10 @@ export const LATEST_RELEASES: Release[] = [
                 body: '**"Last played" counts days the way you do.** On the Stats page, a piece you played\nlate last night said "Played today" the next morning, and one from the night before\nlast said one day ago. The repertoire list now counts calendar days, so last night is\nyesterday.',
                 twip: true,
             },
+            {
+                body: "**Eleven pieces are no longer listed twice.** The limpid stream by Burgmüller, Air\nnapolitain by Czerny and nine others appeared both as a piece and as a study, in the\nlibrary and on their composer's page. Opening one could show it under another title,\nat 90 beats a minute in 4/4 whatever the score said. Each is now listed once, among\nthe pieces, with its own title, tempo and time signature.",
+                twip: true,
+            },
         ],
     },
     {

@@ -15,6 +15,12 @@ late last night said "Played today" the next morning, and one from the night bef
 last said one day ago. The repertoire list now counts calendar days, so last night is
 yesterday.
 
+**Eleven pieces are no longer listed twice.** The limpid stream by Burgmüller, Air
+napolitain by Czerny and nine others appeared both as a piece and as a study, in the
+library and on their composer's page. Opening one could show it under another title,
+at 90 beats a minute in 4/4 whatever the score said. Each is now listed once, among
+the pieces, with its own title, tempo and time signature.
+
 ## 24 December 2026
 
 **Restoring a score backup keeps the composer you typed.** When you imported a score
