@@ -116,6 +116,29 @@ describe("composer names, however they arrive", () => {
         );
     });
 
+    // An initial typed without its full stop is a capital letter between two names, and
+    // every letter of the alphabet is somebody's. The longer conjunctions are left out of
+    // the words because they join two people in any case.
+    const arbNameWord = fc
+        .tuple(fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"), fc.stringMatching(/^[a-z]{2,8}$/))
+        .map(([initial, rest]) => initial + rest)
+        .filter((word) => !/^(?:and|und|och)$/i.test(word));
+    const arbInitialledName = fc
+        .tuple(
+            arbNameWord,
+            fc.option(fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"), { nil: undefined }),
+            arbNameWord,
+        )
+        .map((parts) => parts.filter((part) => part !== undefined).join(" "));
+
+    it("reads a name with a bare middle initial as one person", () => {
+        fc.assert(
+            fc.property(arbInitialledName, (name) => {
+                expect(canonicalPeople(name).length).toBeLessThanOrEqual(1);
+            }),
+        );
+    });
+
     it("gives one slug per person in a joint credit", () => {
         fc.assert(
             fc.property(arbName, (raw) => {
