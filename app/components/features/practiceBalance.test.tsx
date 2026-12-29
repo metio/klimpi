@@ -13,7 +13,7 @@ import { PracticeBalance } from "./practiceBalance";
 
 afterEach(cleanup);
 
-const NOW = Date.UTC(2026, 5, 23, 12);
+const NOW = new Date(2026, 5, 23, 12).getTime();
 const DAY = 86_400_000;
 
 const session = (daysAgo: number, minutes: number, pieces: string[]): PracticeSession => ({
@@ -27,11 +27,11 @@ const session = (daysAgo: number, minutes: number, pieces: string[]): PracticeSe
     label: "",
 });
 
-function mount(log: PracticeLog) {
+function mount(log: PracticeLog, now = NOW) {
     const kv = memoryStore();
     kv.set("klimpi:practice-log", JSON.stringify(log));
     const practiceLog = createPracticeLogStore(kv);
-    return renderWithServices(<PracticeBalance now={NOW} pieceTitle={(id) => `Piece ${id}`} />, {
+    return renderWithServices(<PracticeBalance now={now} pieceTitle={(id) => `Piece ${id}`} />, {
         store: kv,
         practiceLog,
     });
@@ -58,6 +58,17 @@ describe("PracticeBalance", () => {
     it("says one day in the singular", () => {
         mount([session(1, 10, ["bach"])]);
         expect(screen.getByText("Last played 1 day ago")).toBeTruthy();
+    });
+
+    it("says a piece played late last night was played a day ago", () => {
+        const lastNight = new Date(2026, 5, 22, 23).getTime();
+        const thisMorning = new Date(2026, 5, 23, 8).getTime();
+        mount(
+            [{ ...session(0, 10, ["bach"]), start: lastNight, end: lastNight + 600_000 }],
+            thisMorning,
+        );
+        expect(screen.getByText("Last played 1 day ago")).toBeTruthy();
+        expect(screen.queryByText(m.balance_last_today())).toBeNull();
     });
 
     it("shows nothing at all when no session named a piece", () => {

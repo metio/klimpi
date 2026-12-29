@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: The Klimpi Authors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+- date: 2026-12-29
+  entries:
+    - |-
+      **"Last played" counts days the way you do.** On the Stats page, a piece you played
+      late last night said "Played today" the next morning, and one from the night before
+      last said one day ago. The repertoire list now counts calendar days, so last night is
+      yesterday.
+
 - date: 2026-12-24
   entries:
     - |-

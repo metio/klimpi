@@ -8,6 +8,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 29 December 2026
+
+**"Last played" counts days the way you do.** On the Stats page, a piece you played
+late last night said "Played today" the next morning, and one from the night before
+last said one day ago. The repertoire list now counts calendar days, so last night is
+yesterday.
+
 ## 24 December 2026
 
 **Restoring a score backup keeps the composer you typed.** When you imported a score

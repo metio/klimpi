@@ -71,4 +71,18 @@ describe("the repertoire balance", () => {
         // A piece touched later than the reference instant is not negative days old.
         expect(daysSince(entry!, START - DAY)).toBe(0);
     });
+
+    it("counts calendar days, not 24-hour blocks", () => {
+        // Local constructors, because the day a player means is the one on their own clock.
+        const since = (lastAt: Date, now: Date) => {
+            const [entry] = repertoireBalance([
+                session({ start: lastAt.getTime(), pieces: ["bach"] }),
+            ]);
+            return daysSince(entry!, now.getTime());
+        };
+        const morning = new Date(2026, 11, 12, 8);
+        expect(since(new Date(2026, 11, 11, 23), morning)).toBe(1);
+        expect(since(new Date(2026, 11, 10, 23), morning)).toBe(2);
+        expect(since(new Date(2026, 11, 12, 1), new Date(2026, 11, 12, 23))).toBe(0);
+    });
 });
