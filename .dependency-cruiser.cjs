@@ -34,7 +34,8 @@ module.exports = {
         {
             name: "core-stays-pure",
             comment:
-                "core/ is the pure domain layer: it may depend on nothing but itself. No React, no " +
+                "core/ is the pure domain layer: it may depend on itself and on pure npm packages such " +
+                "as fflate, and on nothing else. No React, no " +
                 "OpenSheetMusicDisplay, and no reaching into app/, dev/ or worker/, which all consume " +
                 "it. Extract the pure half instead. " +
                 "Tests are exempt — a browser test may render a pure module through OSMD to verify it.",

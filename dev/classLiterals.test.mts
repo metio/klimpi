@@ -41,6 +41,8 @@ describe("literals", () => {
             '<p className={`${BTN} ${(config.stack ?? "triad") === stack ? ON : "off"}`} />';
         expect(find(fallback, "triad").strict).toBe(false);
         expect(find(fallback, "off").strict).toBe(true);
+        const grouped = '<p className={`a ${(on ? "b" : "c")}`} />';
+        expect(find(grouped, "c").strict).toBe(true);
         const operand = '<p className={`a ${status === "done" ? "b" : "c"}`} />';
         expect(find(operand, "done").strict).toBe(false);
         expect(find(operand, "b").strict).toBe(true);
