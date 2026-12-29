@@ -15,6 +15,10 @@ export type MidiNote = {
 };
 
 const DEFAULT_VELOCITY = 80;
+const DEFAULT_TEMPO = 100;
+
+// The tempo event holds its microseconds in three bytes.
+const MAX_MICROSECONDS_PER_QUARTER = 0xffffff;
 
 // A MIDI variable-length quantity: 7 bits per byte, high bit set on every byte but
 // the last. Delta times and meta-event lengths are both encoded this way.
@@ -36,8 +40,14 @@ export function buildMidiFile(
     options: { tempo?: number; ppq?: number; beatsPerBar?: number } = {},
 ): Uint8Array<ArrayBuffer> {
     const ppq = options.ppq ?? 480;
-    const tempo = options.tempo && options.tempo > 0 ? options.tempo : 100;
-    const microsecondsPerQuarter = Math.round(60_000_000 / tempo);
+    const declared = options.tempo ?? DEFAULT_TEMPO;
+    const tempo = Number.isFinite(declared) && declared > 0 ? declared : DEFAULT_TEMPO;
+    // A tempo outside what the field holds is written as the nearest one it does: left to
+    // wrap, a very slow piece would come out fast.
+    const microsecondsPerQuarter = Math.max(
+        1,
+        Math.min(MAX_MICROSECONDS_PER_QUARTER, Math.round(60_000_000 / tempo)),
+    );
     // A quarter-note beat (denominator power 2) keeps the meter round-trippable:
     // parseMidiFile recovers beatsPerBar from the numerator directly.
     const beatsPerBar = Math.max(1, Math.min(255, Math.round(options.beatsPerBar ?? 4)));

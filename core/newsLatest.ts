@@ -29,6 +29,14 @@ export const LATEST_RELEASES: Release[] = [
                 body: '**Two links that led to the wrong place are put right.** With nothing left to do\ntoday, "Browse the music" on the home page sent you to a page that no longer exists;\nit now opens the music catalogue. And the ? at the top of the ear trainer now opens\nthe help on ear training instead of the start of the help page.',
                 twip: true,
             },
+            {
+                body: "**A slur that starts where another ends is played.** When one phrase ended and the\nnext began on the same note, Klimpi missed the second slur and played its notes\ndetached. Listen now joins both phrases.",
+                twip: true,
+            },
+            {
+                body: "**MusicXML files with odd values open and save properly.** A file with an impossible\ntempo used to open in Compose with all its notes piled up at the start; it now opens\nat a sensible tempo. And if your keyboard is shifted to notes far below a piano's\nlowest key, the MusicXML you download writes them an octave up, where other programs\ncan read them.",
+                twip: true,
+            },
         ],
     },
     {

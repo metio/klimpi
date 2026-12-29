@@ -56,6 +56,14 @@ const DYNAMIC_VELOCITY: Record<string, number> = {
 // Pairing by number rather than by order is what lets two arches overlap — one per hand, or
 // a phrase inside a phrase — without closing each other. A file that numbers nothing gets
 // "1" for everything, which is the single-arch case and pairs correctly.
+//
+// The marks are read in the order the file writes them, on a note and from note to note. A
+// chained phrase ends one arch and begins the next of the same number at one onset, on one
+// note or on two notes of a chord. Where the start is written first it waits, and opens when
+// the stop closes the arch before it. The wait ends with the chord: a grace note starting a
+// number that is already open is slurred to its own main note, and carried further that start
+// would become an arch over music the file leaves detached. A stop that finds nothing open is
+// stray and closes nothing, so a start written after it still opens.
 export function slurSpans(notes: readonly XmlNote[]): SlurSpan[] {
     const spans: SlurSpan[] = [];
     // Open arches, keyed by number AND staff: the file numbers slurs per part, so a
@@ -63,17 +71,27 @@ export function slurSpans(notes: readonly XmlNote[]): SlurSpan[] {
     // its own staff.
     const open = new Map<string, { from: number; staff: number }>();
     const key = (number: string, staff: number) => `${staff}:${number}`;
+    // Starts whose number is still open, waiting for a stop within their own chord.
+    const waiting = new Set<string>();
     for (const note of notes) {
-        for (const number of note.marks.slurStarts) {
-            if (!open.has(key(number, note.staffId))) {
-                open.set(key(number, note.staffId), { from: note.whole, staff: note.staffId });
-            }
+        if (!note.chord) {
+            waiting.clear();
         }
-        for (const number of note.marks.slurStops) {
-            const opened = open.get(key(number, note.staffId));
-            if (opened !== undefined) {
+        for (const { type, number } of note.marks.slurs) {
+            const at = key(number, note.staffId);
+            const opened = open.get(at);
+            if (type === "start") {
+                if (opened) {
+                    waiting.add(at);
+                } else {
+                    open.set(at, { from: note.whole, staff: note.staffId });
+                }
+            } else if (opened) {
                 spans.push({ from: opened.from, to: note.whole, staff: opened.staff });
-                open.delete(key(number, note.staffId));
+                open.delete(at);
+                if (waiting.delete(at)) {
+                    open.set(at, { from: note.whole, staff: note.staffId });
+                }
             }
         }
     }

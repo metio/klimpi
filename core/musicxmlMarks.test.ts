@@ -76,6 +76,98 @@ describe("the marks that cover a stretch of music", () => {
         expect(slurSpans(timeline.notes)).toEqual([{ from: 0, to: 0.25, staff: 0 }]);
     });
 
+    describe("a slur that ends where the next of its number begins", () => {
+        const slur = (...types: ("start" | "stop")[]) =>
+            `<notations>${types.map((type) => `<slur number="1" type="${type}"/>`).join("")}</notations>`;
+        const chained = [
+            { from: 0, to: 0.5, staff: 0 },
+            { from: 0.5, to: 0.75, staff: 0 },
+        ];
+
+        it("keeps both arches when one note ends the first and starts the second", () => {
+            const { timeline } = read(
+                `<measure number="1">${ATTR}${note("C", 4, slur("start"))}${note("D", 4)}${note("E", 4, slur("stop", "start"))}${note("F", 4, slur("stop"))}</measure>`,
+            );
+            const spans = slurSpans(timeline.notes);
+            expect(spans).toEqual(chained);
+            expect(slurredOnwardAt(spans, 0.5, 0)).toBe(true);
+        });
+
+        it.each([
+            ["stop first", "stop", "start"],
+            ["start first", "start", "stop"],
+        ] as const)("keeps both arches split across a chord, %s", (_order, lower, upper) => {
+            const { timeline } = read(
+                `<measure number="1">${ATTR}${note("C", 4, slur("start"))}${note("D", 4)}${note("E", 4, slur(lower))}${note("G", 4, `<chord/>${slur(upper)}`)}${note("F", 4, slur("stop"))}</measure>`,
+            );
+            expect(slurSpans(timeline.notes)).toEqual(chained);
+        });
+
+        const grace = (step: string, ...types: ("start" | "stop")[]) =>
+            `<note><grace/><pitch><step>${step}</step><octave>4</octave></pitch>${slur(...types)}</note>`;
+        const spansOf = (music: string) =>
+            slurSpans(read(`<measure number="1">${ATTR}${music}</measure>`).timeline.notes);
+
+        it("keeps both arches when the note writes its start before its stop", () => {
+            expect(
+                spansOf(
+                    `${note("C", 4, slur("start"))}${note("D", 4)}${note("E", 4, slur("start", "stop"))}${note("F", 4, slur("stop"))}`,
+                ),
+            ).toEqual(chained);
+        });
+
+        it("keeps an arch whose onset another voice stops a slur at with none open", () => {
+            const spans = spansOf(
+                `${note("C", 8, slur("stop"))}${note("D", 8)}<backup><duration>16</duration></backup>${note("E", 4, `<voice>2</voice>${slur("start")}`)}${note("F", 4, "<voice>2</voice>")}${note("G", 8, `<voice>2</voice>${slur("stop")}`)}`,
+            );
+            expect(spans).toEqual([{ from: 0, to: 0.5, staff: 0 }]);
+        });
+
+        it("keeps the arch a main note starts after a slur within its grace notes", () => {
+            const spans = spansOf(
+                `${grace("C", "start")}${grace("D", "stop")}${note("E", 8, slur("start"))}${note("F", 8, slur("stop"))}`,
+            );
+            expect(slurredOnwardAt(spans, 0, 0)).toBe(true);
+            expect(slurredOnwardAt(spans, 0.5, 0)).toBe(false);
+        });
+
+        it("keeps the arch a main note starts as its grace note's slur ends on it", () => {
+            const spans = spansOf(
+                `${grace("D", "start")}${note("E", 8, slur("stop", "start"))}${note("F", 8, slur("stop"))}`,
+            );
+            expect(slurredOnwardAt(spans, 0, 0)).toBe(true);
+            expect(slurredOnwardAt(spans, 0.5, 0)).toBe(false);
+        });
+
+        it("begins an arch on a note that first stops one nobody opened", () => {
+            expect(
+                spansOf(
+                    `${note("C", 4)}${note("D", 4, slur("stop", "start"))}${note("E", 4)}${note("F", 4, slur("stop"))}`,
+                ),
+            ).toEqual([{ from: 0.25, to: 0.75, staff: 0 }]);
+        });
+
+        it("begins no arch from a grace note whose own slur ends an open one", () => {
+            const spans = spansOf(
+                `${note("C", 4, slur("start"))}${grace("D", "start")}${note("E", 4, slur("stop"))}${note("F", 4)}${note("G", 4)}`,
+            );
+            expect(spans).toEqual([{ from: 0, to: 0.25, staff: 0 }]);
+        });
+
+        it("covers no music when it starts and stops on one note", () => {
+            const { timeline } = read(
+                `<measure number="1">${ATTR}${note("C", 4)}${note("D", 4, slur("start", "stop"))}${note("E", 4)}${note("F", 4)}</measure>`,
+            );
+            const spans = slurSpans(timeline.notes);
+            expect(spans).toEqual([{ from: 0.25, to: 0.25, staff: 0 }]);
+            expect([0.25, 0.5, 0.75].map((at) => slurredOnwardAt(spans, at, 0))).toEqual([
+                false,
+                false,
+                false,
+            ]);
+        });
+    });
+
     it("reads each written dynamic as a loudness at the place it is written", () => {
         const { dynamics } = read(
             `<measure number="1">${ATTR}${direction("<dynamics><mf/></dynamics>")}${note("C", 8)}${direction("<dynamics><ff/></dynamics>")}${note("D", 8)}</measure>`,

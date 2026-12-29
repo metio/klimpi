@@ -17,6 +17,22 @@ const DEFAULT_TEMPO = 120;
 const DEFAULT_BEATS_PER_BAR = 4;
 const DEFAULT_VELOCITY = 90;
 
+type Band = { min: number; max: number };
+
+// The tempos a file can mean, in quarter notes a minute. The floor sits just above the
+// slowest a Standard MIDI File can carry (16,777,215 µs a quarter, about 3.58), so a score
+// read here can always be written there. The ceiling is a quarter of 60 ms: prestissimo is
+// about 200, and a mark on a whole note quadruples that at most.
+const TEMPO_BAND: Band = { min: 4, max: 1000 };
+
+// The divisions of a quarter note a file can mean. Exporters write whole numbers from 1 to
+// about 10,080, and the format allows fractions; the band takes both with room to spare.
+const DIVISIONS_BAND: Band = { min: 0.001, max: 1_000_000 };
+
+function inBand(value: number, band: Band): boolean {
+    return Number.isFinite(value) && value >= band.min && value <= band.max;
+}
+
 function text(parent: Element, selector: string): string | null {
     return parent.querySelector(selector)?.textContent?.trim() ?? null;
 }
@@ -34,7 +50,8 @@ function midiOf(pitch: Element): number | null {
     return pitchMidiOf(pitch);
 }
 
-// Parses MusicXML text into a composition, or null if it holds no readable score. The
+// Parses MusicXML text into a composition, or null if it holds no readable score or its
+// durations overflow the clock, which leaves no timing to recover. The
 // document's first tempo and time signature set the grid; everything is timed in
 // milliseconds from the first note so it drops straight into the recorded timeline.
 export function parseMusicXml(codec: XmlCodec, xml: string): Composition | null {
@@ -47,14 +64,18 @@ export function parseMusicXml(codec: XmlCodec, xml: string): Composition | null 
         return null;
     }
 
-    // Only a positive value is meaningful: a negative divisions reverses the clock and
-    // a negative tempo drives msPerQuarter negative, both poisoning every onset.
+    // A declared value counts only inside its band. Being positive is not enough: an
+    // infinite or enormous tempo piles every note onto time zero, and a vanishing divisions
+    // sends the clock to infinity.
     const declaredDivisions = Number(text(doc.documentElement, "divisions") ?? "1");
-    let divisions = declaredDivisions > 0 ? declaredDivisions : 1;
+    let divisions = inBand(declaredDivisions, DIVISIONS_BAND) ? declaredDivisions : 1;
     const tempoAttr = doc.querySelector("sound[tempo]")?.getAttribute("tempo");
     const perMinute = text(doc.documentElement, "per-minute");
-    const declaredTempo = Number(tempoAttr ?? perMinute ?? DEFAULT_TEMPO);
-    const tempo = declaredTempo > 0 ? declaredTempo : DEFAULT_TEMPO;
+    // An unusable sound tempo leaves the word to the metronome mark printed beside it.
+    const tempo =
+        [tempoAttr, perMinute]
+            .map((declared) => Number(declared ?? Number.NaN))
+            .find((declared) => inBand(declared, TEMPO_BAND)) ?? DEFAULT_TEMPO;
     const beats = Number(text(doc.documentElement, "time > beats") ?? DEFAULT_BEATS_PER_BAR);
     const beatsPerBar = cleanBeatsPerBar(beats, DEFAULT_BEATS_PER_BAR);
 
@@ -84,7 +105,7 @@ export function parseMusicXml(codec: XmlCodec, xml: string): Composition | null 
         const measureDivisions = text(measure, "divisions");
         if (measureDivisions) {
             const restated = Number(measureDivisions);
-            if (restated > 0) {
+            if (inBand(restated, DIVISIONS_BAND)) {
                 divisions = restated;
             }
         }
@@ -154,5 +175,9 @@ export function parseMusicXml(codec: XmlCodec, xml: string): Composition | null 
         durationMs: Math.max(1, note.durationQuarters * msPerQuarter),
         velocity: note.velocity,
     }));
+    // A duration can be finite and still overflow once it is divided into quarters.
+    if (!notes.every((note) => Number.isFinite(note.startMs) && Number.isFinite(note.durationMs))) {
+        return null;
+    }
     return { notes, tempo, beatsPerBar };
 }

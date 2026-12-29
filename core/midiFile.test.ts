@@ -38,6 +38,18 @@ describe("buildMidiFile", () => {
         expect(mpq).toBe(500_000); // 60_000_000 / 120
     });
 
+    it.each([
+        [Number.POSITIVE_INFINITY, 600_000],
+        [1e300, 1],
+        [1e-320, 0xffffff],
+        [1, 0xffffff],
+    ])("writes a tempo of %d as one the 24-bit field can hold", (tempo, expected) => {
+        const file = buildMidiFile([{ midi: 60, startQuarters: 0, durationQuarters: 1 }], {
+            tempo,
+        });
+        expect((file[26]! << 16) | (file[27]! << 8) | file[28]!).toBe(expected);
+    });
+
     it("emits a note-on and a note-off for every note", () => {
         const notes: MidiNote[] = [
             { midi: 60, startQuarters: 0, durationQuarters: 1 },

@@ -75,11 +75,11 @@ export type XmlNoteMarks = {
     // The number is "1" where the file writes none, as the format defaults it. Two sweeps
     // at once in one part — one per hand — are told apart by it alone.
     glissandos: { type: "start" | "stop"; number: string }[];
-    // Slur numbers starting and stopping here. MusicXML numbers its slurs so two arches can
-    // overlap — one per hand, or nested phrasing — and pairing by number is what keeps them
-    // from closing each other.
-    slurStarts: string[];
-    slurStops: string[];
+    // Every slur that begins or ends on this note, in the order the file writes them, which
+    // the pairing depends on. MusicXML numbers its slurs so two arches can overlap — one per
+    // hand, or nested phrasing — and pairing by number is what keeps them from closing each
+    // other. The number is "1" where the file writes none.
+    slurs: { type: "start" | "stop"; number: string }[];
 };
 
 const NO_MARKS: XmlNoteMarks = {
@@ -91,8 +91,7 @@ const NO_MARKS: XmlNoteMarks = {
     arpeggiate: false,
     tremolo: null,
     glissandos: [],
-    slurStarts: [],
-    slurStops: [],
+    slurs: [],
 };
 
 // The length articulations are mutually exclusive; the shortest written wins, which is what
@@ -126,7 +125,6 @@ function marksOf(note: Element): XmlNoteMarks {
         ARTICULATION_ORDER.find((one) => has(one === "detachedLegato" ? "detached-legato" : one)) ??
         "none";
     const ornamentTag = Object.keys(ORNAMENT_TAGS).find((tag) => has(tag));
-    const slurs = Array.from(note.getElementsByTagName("slur"));
     return {
         articulation,
         accent: has("accent"),
@@ -136,12 +134,7 @@ function marksOf(note: Element): XmlNoteMarks {
         arpeggiate: has("arpeggiate"),
         tremolo: tremoloOf(note),
         glissandos: glissandosOf(note),
-        slurStarts: slurs
-            .filter((slur) => slur.getAttribute("type") === "start")
-            .map((slur) => slur.getAttribute("number") ?? "1"),
-        slurStops: slurs
-            .filter((slur) => slur.getAttribute("type") === "stop")
-            .map((slur) => slur.getAttribute("number") ?? "1"),
+        slurs: spanEndsOf(note, "slur"),
     };
 }
 
@@ -163,10 +156,13 @@ function tremoloOf(note: Element): { beams: number; part: "single" | "start" | "
 // `<slide>` is the same gesture on a fretted or bowed instrument; on a piano both mean the
 // hand travelling across the keys.
 function glissandosOf(note: Element): XmlNoteMarks["glissandos"] {
-    return [
-        ...Array.from(note.getElementsByTagName("glissando")),
-        ...Array.from(note.getElementsByTagName("slide")),
-    ].flatMap((element) => {
+    return [...spanEndsOf(note, "glissando"), ...spanEndsOf(note, "slide")];
+}
+
+// The ends of the numbered lines of one kind on a note, in written order. A `continue` is
+// neither end and is left out.
+function spanEndsOf(note: Element, tag: string): { type: "start" | "stop"; number: string }[] {
+    return Array.from(note.getElementsByTagName(tag)).flatMap((element) => {
         const type = element.getAttribute("type");
         return type === "start" || type === "stop"
             ? [{ type, number: element.getAttribute("number") ?? "1" }]
