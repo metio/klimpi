@@ -57,12 +57,13 @@ const DYNAMIC_VELOCITY: Record<string, number> = {
 // a phrase inside a phrase — without closing each other. A file that numbers nothing gets
 // "1" for everything, which is the single-arch case and pairs correctly.
 //
-// A chained phrase ends one arch and begins the next of the same number at one onset, on one
-// note or on two notes of a chord. Every stop at an onset is taken before any start there,
-// whatever order the file writes them in, so the arch arriving closes before the next one
-// opens. A stop that finds nothing open belongs to an arch starting at its own onset, and
-// closes it there: that arch covers no music, where leaving it open would run it to the end
-// of the piece.
+// The marks are read in the order the file writes them, on a note and from note to note. A
+// chained phrase ends one arch and begins the next of the same number at one onset, on one
+// note or on two notes of a chord. Where the start is written first it waits, and opens when
+// the stop closes the arch before it. The wait ends with the chord: a grace note starting a
+// number that is already open is slurred to its own main note, and carried further that start
+// would become an arch over music the file leaves detached. A stop that finds nothing open is
+// stray and closes nothing, so a start written after it still opens.
 export function slurSpans(notes: readonly XmlNote[]): SlurSpan[] {
     const spans: SlurSpan[] = [];
     // Open arches, keyed by number AND staff: the file numbers slurs per part, so a
@@ -70,44 +71,28 @@ export function slurSpans(notes: readonly XmlNote[]): SlurSpan[] {
     // its own staff.
     const open = new Map<string, { from: number; staff: number }>();
     const key = (number: string, staff: number) => `${staff}:${number}`;
-    const close = (at: string, to: number): boolean => {
-        const opened = open.get(at);
-        if (opened === undefined) {
-            return false;
+    // Starts whose number is still open, waiting for a stop within their own chord.
+    const waiting = new Set<string>();
+    for (const note of notes) {
+        if (!note.chord) {
+            waiting.clear();
         }
-        spans.push({ from: opened.from, to, staff: opened.staff });
-        open.delete(at);
-        return true;
-    };
-    // The notes arrive in onset order, as the timeline gives them, so one onset's notes are
-    // a run of neighbours.
-    for (let first = 0; first < notes.length; ) {
-        const whole = notes[first]!.whole;
-        let end = first;
-        while (end < notes.length && notes[end]!.whole === whole) {
-            end++;
-        }
-        const onset = notes.slice(first, end);
-        first = end;
-        const unmatched: string[] = [];
-        for (const note of onset) {
-            for (const number of note.marks.slurStops) {
-                const at = key(number, note.staffId);
-                if (!close(at, whole)) {
-                    unmatched.push(at);
+        for (const { type, number } of note.marks.slurs) {
+            const at = key(number, note.staffId);
+            const opened = open.get(at);
+            if (type === "start") {
+                if (opened) {
+                    waiting.add(at);
+                } else {
+                    open.set(at, { from: note.whole, staff: note.staffId });
+                }
+            } else if (opened) {
+                spans.push({ from: opened.from, to: note.whole, staff: opened.staff });
+                open.delete(at);
+                if (waiting.delete(at)) {
+                    open.set(at, { from: note.whole, staff: note.staffId });
                 }
             }
-        }
-        for (const note of onset) {
-            for (const number of note.marks.slurStarts) {
-                const at = key(number, note.staffId);
-                if (!open.has(at)) {
-                    open.set(at, { from: whole, staff: note.staffId });
-                }
-            }
-        }
-        for (const at of unmatched) {
-            close(at, whole);
         }
     }
     // An arch the engraving opens and never closes joins to the last note it opened over.
