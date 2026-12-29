@@ -119,7 +119,7 @@ describe("todayTasks", () => {
     it("falls back to browsing, with the done daily still reachable", () => {
         const tasks = todayTasks(input({ dailyDoneToday: true }));
         expect(tasks).toEqual([
-            { key: "browse", to: "/library" },
+            { key: "browse", to: "/music" },
             { key: "daily", to: "/daily", done: true },
         ]);
     });
