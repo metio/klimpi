@@ -439,6 +439,14 @@ function intoBars(cells: Cell[], cellsPerBar: number): BarCell[][] {
     return bars;
 }
 
+// The pitch a note is written at. MusicXML's octaves run from 0 to 9 and MIDI's lowest twelve
+// pitches lie below them, so those are written in octave 0 rather than left off: a take
+// played entirely down there still engraves.
+function notatedPitch(midi: number): number {
+    const semitone = Math.round(midi);
+    return semitone < 12 ? 12 + (((semitone % 12) + 12) % 12) : semitone;
+}
+
 // One pitch of a chord at one rhythmic piece. The chord's notes after the first carry
 // <chord/>, which sounds them together with — and at the duration of — the first.
 function pitchNote(
@@ -449,7 +457,7 @@ function pitchNote(
     tieBack: boolean,
     tieForward: boolean,
 ): string {
-    const { step, alter, octave } = spellMidi(midi);
+    const { step, alter, octave } = spellMidi(notatedPitch(midi));
     const chord = isChord ? "<chord/>" : "";
     const alterTag = alter === 0 ? "" : `<alter>${alter}</alter>`;
     const pitch = `<pitch><step>${step}</step>${alterTag}<octave>${octave}</octave></pitch>`;

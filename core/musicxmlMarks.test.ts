@@ -76,6 +76,47 @@ describe("the marks that cover a stretch of music", () => {
         expect(slurSpans(timeline.notes)).toEqual([{ from: 0, to: 0.25, staff: 0 }]);
     });
 
+    describe("a slur that ends where the next of its number begins", () => {
+        const slur = (...types: ("start" | "stop")[]) =>
+            `<notations>${types.map((type) => `<slur number="1" type="${type}"/>`).join("")}</notations>`;
+        const chained = [
+            { from: 0, to: 0.5, staff: 0 },
+            { from: 0.5, to: 0.75, staff: 0 },
+        ];
+
+        it("keeps both arches when one note ends the first and starts the second", () => {
+            const { timeline } = read(
+                `<measure number="1">${ATTR}${note("C", 4, slur("start"))}${note("D", 4)}${note("E", 4, slur("stop", "start"))}${note("F", 4, slur("stop"))}</measure>`,
+            );
+            const spans = slurSpans(timeline.notes);
+            expect(spans).toEqual(chained);
+            expect(slurredOnwardAt(spans, 0.5, 0)).toBe(true);
+        });
+
+        it.each([
+            ["stop first", "stop", "start"],
+            ["start first", "start", "stop"],
+        ] as const)("keeps both arches split across a chord, %s", (_order, lower, upper) => {
+            const { timeline } = read(
+                `<measure number="1">${ATTR}${note("C", 4, slur("start"))}${note("D", 4)}${note("E", 4, slur(lower))}${note("G", 4, `<chord/>${slur(upper)}`)}${note("F", 4, slur("stop"))}</measure>`,
+            );
+            expect(slurSpans(timeline.notes)).toEqual(chained);
+        });
+
+        it("covers no music when it starts and stops on one note", () => {
+            const { timeline } = read(
+                `<measure number="1">${ATTR}${note("C", 4)}${note("D", 4, slur("start", "stop"))}${note("E", 4)}${note("F", 4)}</measure>`,
+            );
+            const spans = slurSpans(timeline.notes);
+            expect(spans).toEqual([{ from: 0.25, to: 0.25, staff: 0 }]);
+            expect([0.25, 0.5, 0.75].map((at) => slurredOnwardAt(spans, at, 0))).toEqual([
+                false,
+                false,
+                false,
+            ]);
+        });
+    });
+
     it("reads each written dynamic as a loudness at the place it is written", () => {
         const { dynamics } = read(
             `<measure number="1">${ATTR}${direction("<dynamics><mf/></dynamics>")}${note("C", 8)}${direction("<dynamics><ff/></dynamics>")}${note("D", 8)}</measure>`,

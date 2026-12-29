@@ -25,7 +25,7 @@ import { parseMusicXml } from "./musicxmlParse";
 // The codec stores integer-rounded times/velocities, so generating integer fields
 // models a real recording while keeping the round-trip exact.
 const arbNote = fc.record({
-    pitch: fc.integer({ min: 21, max: 108 }),
+    pitch: fc.integer({ min: 0, max: 127 }),
     startMs: fc.nat({ max: 60_000 }),
     durationMs: fc.integer({ min: 1, max: 4000 }),
     velocity: fc.integer({ min: 0, max: 127 }),
@@ -93,6 +93,19 @@ describe("composition codec + engraving properties", () => {
         fc.assert(
             fc.property(arbPlayable, (composition) => {
                 expect(parseMusicXml(domXmlCodec, toMusicXml(composition))).not.toBeNull();
+            }),
+            { numRuns: 50 },
+        );
+    });
+
+    it("engraves every pitch in an octave MusicXML allows", () => {
+        fc.assert(
+            fc.property(arbPlayable, (composition) => {
+                const octaves = [
+                    ...toMusicXml(composition).matchAll(/<octave>([^<]*)<\/octave>/g),
+                ].map((match) => match[1]);
+                expect(octaves.length).toBeGreaterThan(0);
+                expect(octaves.filter((octave) => !/^[0-9]$/.test(octave ?? ""))).toEqual([]);
             }),
             { numRuns: 50 },
         );

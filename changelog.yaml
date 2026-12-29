@@ -19,6 +19,16 @@
       today, "Browse the music" on the home page sent you to a page that no longer exists;
       it now opens the music catalogue. And the ? at the top of the ear trainer now opens
       the help on ear training instead of the start of the help page.
+    - |-
+      **A slur that starts where another ends is played.** When one phrase ended and the
+      next began on the same note, Klimpi missed the second slur and played its notes
+      detached. Listen now joins both phrases.
+    - |-
+      **MusicXML files with odd values open and save properly.** A file with an impossible
+      tempo used to open in Compose with all its notes piled up at the start; it now opens
+      at a sensible tempo. And if your keyboard is shifted to notes far below a piano's
+      lowest key, the MusicXML you download writes them an octave up, where other programs
+      can read them.
 
 - date: 2026-12-24
   entries:

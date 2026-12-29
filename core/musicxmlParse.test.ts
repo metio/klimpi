@@ -243,3 +243,76 @@ describe("meters a file may declare", () => {
         expect(parseMusicXml(domXmlCodec, xml)?.beatsPerBar).toBe(3);
     });
 });
+
+describe("tempo and divisions a file may declare", () => {
+    const C = "<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note>";
+    const D = "<note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration></note>";
+    const read = ({
+        direction = "",
+        divisions = "1",
+        music = C + D,
+        rest = "",
+    }: {
+        direction?: string;
+        divisions?: string;
+        music?: string;
+        rest?: string;
+    }) =>
+        parseMusicXml(
+            domXmlCodec,
+            `<score-partwise><part id="P1"><measure number="1">
+            <attributes><divisions>${divisions}</divisions></attributes>
+            ${direction}${music}</measure>${rest}</part></score-partwise>`,
+        );
+    const sound = (tempo: string) => `<sound tempo="${tempo}"/>`;
+
+    it.each(["Infinity", "1e-320", "1e300", "andante"])(
+        "plays at the default tempo when the file declares %s",
+        (tempo) => {
+            const parsed = read({ direction: sound(tempo) });
+            expect(parsed?.tempo).toBe(120);
+            expect(parsed?.notes.map((n) => n.startMs)).toEqual([0, 500]);
+        },
+    );
+
+    it("takes the metronome mark when the sound beside it is unreadable", () => {
+        const direction = `<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>90</per-minute></metronome></direction-type>${sound("Infinity")}</direction>`;
+        expect(read({ direction })?.tempo).toBe(90);
+    });
+
+    it.each([
+        ["4", 4],
+        ["1000", 1000],
+        ["3.9", 120],
+        ["1001", 120],
+    ])("reads a declared tempo of %s as %d", (declared, tempo) => {
+        expect(read({ direction: sound(declared) })?.tempo).toBe(tempo);
+    });
+
+    it("keeps notes apart when the divisions are infinite", () => {
+        const parsed = read({ divisions: "Infinity" });
+        expect(parsed?.notes.map((n) => n.startMs)).toEqual([0, 500]);
+    });
+
+    it("keeps onsets finite across a backup when the divisions are subnormal", () => {
+        const parsed = read({
+            divisions: "1e-320",
+            music: `${C}<backup><duration>1</duration></backup>${D}`,
+        });
+        expect(parsed?.notes.map((n) => n.startMs)).toEqual([0, 0]);
+    });
+
+    it("keeps the divisions in force when a later measure restates unusable ones", () => {
+        const parsed = read({
+            divisions: "2",
+            music: C + D,
+            rest: `<measure number="2"><attributes><divisions>Infinity</divisions></attributes>${C}${D}</measure>`,
+        });
+        expect(parsed?.notes.map((n) => n.startMs)).toEqual([0, 250, 500, 750]);
+    });
+
+    it("refuses a score whose durations overflow the clock", () => {
+        const music = `<note><pitch><step>C</step><octave>4</octave></pitch><duration>1e308</duration></note>${D}`;
+        expect(read({ divisions: "0.001", music })).toBeNull();
+    });
+});

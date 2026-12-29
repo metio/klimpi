@@ -24,8 +24,11 @@ import {
     toReplayEvents,
     truncateTo,
 } from "./composition";
+import { domXmlCodec } from "../app/adapters/domXmlCodec";
 import { quartersMs } from "./elapsed";
 import { parseMidiFile } from "./midiParse";
+import { parseMusicXml } from "./musicxmlParse";
+import { spellMidi } from "./notes";
 import { MAX_CODE_LENGTH, packToCode } from "./shareCode";
 
 describe("snapTempo", () => {
@@ -509,6 +512,19 @@ describe("toMusicXml pitch spelling", () => {
         expect(xml).toContain(fragment as string);
         expect(xml.includes("<accidental>sharp</accidental>")).toBe(sharp as boolean);
     });
+
+    // MusicXML's octaves run from 0 to 9, and MIDI's lowest twelve pitches lie below them.
+    it.each(Array.from({ length: 12 }, (_, pitch) => pitch))(
+        "writes MIDI %i an octave up, in the lowest octave MusicXML has",
+        (pitch) => {
+            const xml = single(pitch);
+            expect(xml).toContain(`<step>${spellMidi(pitch).step}</step>`);
+            expect(xml.match(/<octave>[^<]*<\/octave>/g)).toEqual(["<octave>0</octave>"]);
+            expect(parseMusicXml(domXmlCodec, xml)?.notes.map((n) => n.pitch)).toEqual([
+                pitch + 12,
+            ]);
+        },
+    );
 });
 
 describe("toMusicXml note values", () => {
