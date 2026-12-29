@@ -12,6 +12,7 @@ import {
     probeKey,
     SENTINELS,
     shapeOf,
+    sharedIds,
     staleSong,
 } from "./bakeChecks.mts";
 import { linkedomXmlCodec } from "./linkedomXmlCodec.mts";
@@ -325,5 +326,38 @@ describe("missingSentinel", () => {
             expect(sentinel.why.length).toBeGreaterThan(0);
         }
         expect(new Set(SENTINELS.map((sentinel) => sentinel.id)).size).toBe(SENTINELS.length);
+    });
+});
+
+describe("sharedIds", () => {
+    const songs = [
+        { id: "a", title: "Air napolitain" },
+        { id: "b", title: "The limpid stream" },
+        { id: "c", title: "Minuet" },
+    ];
+
+    it("passes manifests that have no id in common", () => {
+        expect(sharedIds(songs, [{ id: "d", title: "Study" }])).toBeNull();
+    });
+
+    it("passes an empty exercise list", () => {
+        expect(sharedIds(songs, [])).toBeNull();
+    });
+
+    it("names a shared id with the title its song row carries", () => {
+        const problem = sharedIds(songs, [
+            { id: "a", title: "Study" },
+            { id: "d", title: "Study" },
+        ]);
+        expect(problem).toContain("a (Air napolitain)");
+        expect(problem).not.toContain("d (");
+        expect(problem).toContain("npm run exercises");
+    });
+
+    it("names every shared id, not only the first", () => {
+        const problem = sharedIds(songs, [{ id: "b" }, { id: "a" }]);
+        expect(problem).toContain("a (Air napolitain)");
+        expect(problem).toContain("b (The limpid stream)");
+        expect(problem).not.toContain("c (Minuet)");
     });
 });

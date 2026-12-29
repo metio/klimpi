@@ -18,6 +18,9 @@
 // are wrong in a way nothing downstream can see, which is how forty-two studies once landed
 // in grade 1 together.
 //
+// It refuses to run while a score is in both manifests, since everything derived from the two
+// would count that score twice.
+//
 // It also applies the hand-made metadata corrections (dev/curation.mts) and bakes the
 // composer index (dev/bake-people.mts) and the work index (dev/bake-works.mts) from the
 // same manifests, so every artefact derived from the shipped catalogue is regenerated and
@@ -35,7 +38,7 @@ import { bakeShards } from "./bake-shards.mts";
 import { bakeWorks } from "./bake-works.mts";
 import { curate, loadCuration, unapplied } from "./curation.mts";
 import { tidied, tidyCredit, tidyTitle } from "./titles.mts";
-import { crowdedGrade, missingSentinel, SENTINELS, staleSong } from "./bakeChecks.mts";
+import { crowdedGrade, missingSentinel, SENTINELS, sharedIds, staleSong } from "./bakeChecks.mts";
 import { exerciseMeasure } from "./exerciseCosts.mts";
 import { progressionOf } from "./progressionOf.mts";
 import { gradeForCost, pieceBoundaries, reachOf } from "./grading.mts";
@@ -50,6 +53,13 @@ const check = process.argv.includes("--check");
 async function main() {
     const songs = await readSongs();
     const exercises = await readExercises();
+
+    const shared = sharedIds(songs, exercises);
+    if (shared !== null) {
+        console.error("The song and exercise manifests list the same score twice:");
+        console.error(`  • ${shared}`);
+        process.exit(1);
+    }
 
     // The hand-made corrections, applied before anything is derived from the credits.
     // A problem here stops both modes: a curation nobody can apply is one nobody can

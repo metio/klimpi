@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: The Klimpi Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// The two things `npm run songs:bake` verifies before it derives anything, kept apart from
+// What `npm run songs:bake` verifies before it derives anything, kept apart from
 // the command that runs them so they can be tested without baking the catalogue.
 //
-// Both answer the same question from opposite ends: does what the manifests store still
+// sharedIds asks whether the two manifests are disjoint. The others answer one question
+// from opposite ends: does what the manifests store still
 // come from the models that are in the tree? Cost comes from the difficulty model, and so
 // does what each easier reduction of a piece costs; the incipit comes from its encoder,
 // and the scale and arpeggio grades from boundaries that do not
@@ -180,6 +181,23 @@ export function missingSentinel(
     return gone === undefined
         ? null
         : `the probed sentinel ${gone.id} (${gone.why}) is no longer in the manifest — replace it in SENTINELS (dev/bakeChecks.mts) with a piece that shows the same thing`;
+}
+
+// The ids both manifests hold, described; null when every score is in one catalogue only.
+// An id is a fingerprint of the notes, so one in both manifests is one score listed twice.
+// The song row is the one to keep: it carries the score's own tempo and metre, its work key,
+// its place in the built-in sets and its curation, and a study row carries none of them.
+export function sharedIds(
+    songs: readonly { id: string; title?: string }[],
+    exercises: readonly { id: string; title?: string }[],
+): string | null {
+    const exerciseIds = new Set(exercises.map((exercise) => exercise.id));
+    const shared = songs.filter((song) => exerciseIds.has(song.id));
+    if (shared.length === 0) {
+        return null;
+    }
+    const named = shared.map((song) => `${song.id} (${song.title ?? "untitled"})`).join(", ");
+    return `${shared.length} score ids are in both manifests: ${named} — run \`npm run exercises\`, which drops a study the song catalogue holds, then bake again`;
 }
 
 // Which rows to re-derive, by index, given each row's probe key: a spread across the

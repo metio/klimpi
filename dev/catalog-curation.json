@@ -488,5 +488,15 @@
         "id": "QRlkcBIr2euI",
         "title": "Summer (The Four Seasons)",
         "why": "The title was a MuseScore upload's own heading, carrying the composer at the front and the channel that arranged it at the back: “Vivaldi - Summer (The Four Seasons) - Rousseau”. The credit already names Vivaldi, so repeating him in the title said it twice and the trailing name read as a second composer."
+    },
+    {
+        "id": "VBxwqdHMurh0",
+        "title": "Études enfantines, Op. 37 No. 4",
+        "why": "The title was the bare number “4”. The score's own credit line names the book, “Études enfantines op. 37”, so the number is its place in that book."
+    },
+    {
+        "id": "OHEE29wZdSUO",
+        "title": "Die ersten Schritte des jungen Klavierspielers, Op. 82",
+        "why": "The title was the bare opus, “Op 82”, which says which book the piece is from only to somebody who knows Gurlitt's catalogue. The title is the book's own."
     }
 ]
