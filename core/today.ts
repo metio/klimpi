@@ -79,7 +79,7 @@ export function todayTasks({ due, dailyDoneToday, assignment, suggestion }: Toda
         });
     }
     if (tasks.length === 0) {
-        tasks.push({ key: "browse", to: "/library" });
+        tasks.push({ key: "browse", to: "/music" });
     }
     // Once done, the daily still belongs here — it's the only route to today's result
     // and share — but as a ticked-off footer rather than a to-do, so the page is never
