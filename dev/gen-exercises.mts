@@ -19,7 +19,7 @@ import { parse } from "csv-parse/sync";
 import { decompressMxl } from "../core/musicxmlFile.ts";
 import { songId } from "../core/songId.ts";
 import type { ExerciseMeta } from "../core/catalogMeta.ts";
-import { readExercisesSync, writeExercisesSync } from "./manifest.mts";
+import { readExercisesSync, readSongsSync, writeExercisesSync } from "./manifest.mts";
 
 const { EXERCISE_TILES, buildExerciseId, exerciseTitle, generateExercise } = await import(
     "../core/exerciseGen.ts"
@@ -32,6 +32,9 @@ const ROOT = process.env.PDMX_DIR ?? "pdmx";
 type Entry = Omit<ExerciseMeta, "tempo" | "beatsPerBar">;
 const entries: Entry[] = [];
 const studyFiles: { id: string; src: string }[] = [];
+// A score the song catalogue holds is never also a study: the song row carries its tempo,
+// metre and work key, and a second row under the same id would list the piece twice.
+const songIds = new Set(readSongsSync().map((row) => row.id));
 
 for (const tile of EXERCISE_TILES) {
     const xml = generateExercise(tile);
@@ -77,8 +80,10 @@ function sourceStudies(): void {
     if (!existsSync(`${ROOT}/PDMX.csv`)) {
         // Without the corpus the studies cannot be sourced afresh, so the ones already
         // shipped are carried over as they are: a tile added to the curriculum must not
-        // cost the catalogue its forty studies.
-        const kept = readExercisesSync().filter((row) => row.kind === "study");
+        // cost the catalogue its studies.
+        const kept = readExercisesSync().filter(
+            (row) => row.kind === "study" && !songIds.has(row.id),
+        );
         for (const row of kept) {
             const { tempo: _tempo, beatsPerBar: _beats, ...entry } = row;
             entries.push(entry);
@@ -132,6 +137,10 @@ function sourceStudies(): void {
         try {
             const xml = readMusicXml(`${ROOT}/${mxl}`);
             const id = songId(xml);
+            // Skipped before the collapse by title, so another transcription can take it.
+            if (songIds.has(id)) {
+                continue;
+            }
             sourced.push({
                 entry: {
                     id,
