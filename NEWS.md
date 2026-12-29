@@ -21,6 +21,11 @@ library and on their composer's page. Opening one could show it under another ti
 at 90 beats a minute in 4/4 whatever the score said. Each is now listed once, among
 the pieces, with its own title, tempo and time signature.
 
+**Two links that led to the wrong place are put right.** With nothing left to do
+today, "Browse the music" on the home page sent you to a page that no longer exists;
+it now opens the music catalogue. And the ? at the top of the ear trainer now opens
+the help on ear training instead of the start of the help page.
+
 ## 24 December 2026
 
 **Restoring a score backup keeps the composer you typed.** When you imported a score

@@ -22,6 +22,7 @@ export function helpAnchorFor(pathname: string): string {
     if (rest.startsWith("/stats")) return "stats";
     if (rest.startsWith("/review")) return "review";
     if (rest.startsWith("/settings")) return "settings";
+    if (rest.startsWith("/ear")) return "ear";
     if (rest === "" || rest === "/") return "home";
     return "gettingStarted";
 }

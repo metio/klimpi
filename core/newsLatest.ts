@@ -21,6 +21,10 @@ export const LATEST_RELEASES: Release[] = [
                 body: "**Eleven pieces are no longer listed twice.** The limpid stream by Burgmüller, Air\nnapolitain by Czerny and nine others appeared both as a piece and as a study, in the\nlibrary and on their composer's page. Opening one could show it under another title,\nat 90 beats a minute in 4/4 whatever the score said. Each is now listed once, among\nthe pieces, with its own title, tempo and time signature.",
                 twip: true,
             },
+            {
+                body: '**Two links that led to the wrong place are put right.** With nothing left to do\ntoday, "Browse the music" on the home page sent you to a page that no longer exists;\nit now opens the music catalogue. And the ? at the top of the ear trainer now opens\nthe help on ear training instead of the start of the help page.',
+                twip: true,
+            },
         ],
     },
     {

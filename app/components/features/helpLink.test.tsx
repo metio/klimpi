@@ -26,6 +26,22 @@ describe("helpAnchorFor", () => {
         expect(helpAnchorFor("/fr")).toBe("home");
     });
 
+    it.each([
+        "play",
+        "compose",
+        "daily",
+        "music",
+        "learn",
+        "assignments",
+        "stats",
+        "review",
+        "settings",
+        "ear",
+    ])("opens the %s section from that page, with or without a trailing slash", (key) => {
+        expect(helpAnchorFor(`/en/${key}`)).toBe(key);
+        expect(helpAnchorFor(`/en/${key}/`)).toBe(key);
+    });
+
     it("falls back to getting-started for an unrecognised path", () => {
         expect(helpAnchorFor("/en/something-else")).toBe("gettingStarted");
     });
