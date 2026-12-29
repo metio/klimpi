@@ -5,6 +5,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router";
+import { exerciseTitle } from "../../../core/exerciseGen";
+import { createExerciseSource, type ExerciseMeta } from "../../stores/exerciseSource";
+import { renderWithServices } from "../../testing/renderWithServices";
 import { ScoreGradeLink } from "./scoreGrade";
 
 afterEach(cleanup);
@@ -31,5 +34,39 @@ describe("ScoreGradeLink", () => {
             </MemoryRouter>,
         );
         expect(screen.getByRole("link").getAttribute("href")).toContain("/music/grade/1/");
+    });
+
+    it("leads a manifest scale to the shelf its manifest grade lists it on", async () => {
+        const row: ExerciseMeta = {
+            id: "vsNtm4k0Urfq",
+            title: "B major scale",
+            grade: 7,
+            cost: 3.75,
+            kind: "scale-arpeggio",
+            config: {
+                type: "major-scale",
+                key: "b",
+                octaves: 1,
+                hands: "right",
+                inversion: 0,
+                interval: "single",
+            },
+            tempo: 90,
+            beatsPerBar: 4,
+        };
+        const source = createExerciseSource(
+            () => Promise.resolve(Response.json([row])),
+            exerciseTitle,
+        );
+        const score = await source.resolve(row.id);
+        if (score === null || score === "unavailable") {
+            throw new Error("the row did not resolve");
+        }
+        renderWithServices(
+            <MemoryRouter>
+                <ScoreGradeLink id={score.id} xml={score.xml} category={score.category} />
+            </MemoryRouter>,
+        );
+        expect(screen.getByRole("link").getAttribute("href")).toContain("/music/grade/7/");
     });
 });

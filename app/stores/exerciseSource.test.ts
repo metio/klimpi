@@ -114,6 +114,28 @@ describe("exerciseSource.resolve", () => {
         expect(score?.bundled).toBe(true);
     });
 
+    it("names the category a manifest tile is graded in, which its fingerprint id does not", async () => {
+        const source = sourceOver(
+            withManifest([
+                { ...scaleMeta, id: "vsNtm4k0Urfq", config: { ...scaleConfig, key: "b" } },
+            ]),
+        );
+        expect(await source.resolve("vsNtm4k0Urfq")).toMatchObject({ category: "scale" });
+    });
+
+    it("names the category of an exercise generated on demand", async () => {
+        const source = sourceOver(withManifest([]));
+        const id = buildExerciseId({ ...scaleConfig, type: "major-arpeggio" });
+        expect(await source.resolve(id)).toMatchObject({ category: "arpeggio" });
+    });
+
+    it("names no category for a study, which is graded as a piece", async () => {
+        const source = sourceOver(withManifest([studyMeta], () => new Response(studyMxl())));
+        const resolved = await source.resolve("ex-study");
+        expect(resolved).toMatchObject({ id: "ex-study" });
+        expect(resolved).not.toHaveProperty("category");
+    });
+
     it("fetches and decompresses a study's .mxl", async () => {
         const source = sourceOver(withManifest([studyMeta], () => new Response(studyMxl())));
         const resolved = await source.resolve("ex-study");

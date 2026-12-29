@@ -10,6 +10,11 @@ it's ready. This is what's changed, newest first, in plain terms.
 
 ## 29 December 2026
 
+**Scales, arpeggios and chords show their real grade.** Nearly every one of them said
+Grade 1 on its own page, whatever grade the library listed it under. The B major
+scale, a grade 7, was one of them. The page now shows the same grade as the library,
+and tapping it opens the shelf the exercise is on.
+
 **"Last played" counts days the way you do.** On the Stats page, a piece you played
 late last night said "Played today" the next morning, and one from the night before
 last said one day ago. The repertoire list now counts calendar days, so last night is

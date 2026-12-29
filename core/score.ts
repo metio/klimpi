@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: The Klimpi Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { Category } from "./scoreDifficulty";
+
 // The one score shape every layer speaks: MusicXML pieces rendered and
 // practised on OSMD, whether bundled with the app, imported by the user,
 // generated from an exercise config, or fetched from the song catalogue.
@@ -22,5 +24,8 @@ export type Score = {
     // the creator to be credited; without this the app can only name the project, which
     // credits nobody in particular.
     credit?: string;
+    // Which category's boundaries a generated exercise is graded against. Absent for a
+    // piece, a study included.
+    category?: Category;
     bundled: boolean; // true for the shipped scores, which cannot be removed
 };
