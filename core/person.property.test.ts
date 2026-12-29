@@ -91,8 +91,8 @@ describe("composer names, however they arrive", () => {
     // A slug is an address, not a name, so the round trip runs through nameFromSlug. It
     // holds for names of the shape people have: a credit that is an attribution marker
     // rather than a person is empty by design, and one carrying a word the splitter reads
-    // as "and" — including a bare middle initial E or Y, which is why "George E. Hill"
-    // keeps its full stop — names two people rather than one.
+    // as "and" — "and", "et", "und" or "och" in any case, "y" or "e" in lower case —
+    // names two people rather than one.
     const arbPersonName = fc
         .array(
             fc
