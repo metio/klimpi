@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SONG_SOURCE, licenseDir, licenseInfo, sourceInfo } from "../core/attribution.ts";
+import { sharedIds } from "./bakeChecks.mts";
 
 // The catalogue as it actually ships, held to the promise the app makes about it: every
 // piece Creative Commons, every piece crediting its composer, source and licence. The
@@ -28,6 +29,8 @@ type Song = {
 
 const MANIFEST = fileURLToPath(new URL("../public/songs/manifest.json", import.meta.url));
 const songs = JSON.parse(readFileSync(MANIFEST, "utf8")) as Song[];
+const EXERCISES = fileURLToPath(new URL("../public/exercises/manifest.json", import.meta.url));
+const exercises = JSON.parse(readFileSync(EXERCISES, "utf8")) as { id: string; title: string }[];
 const arbSong = fc.constantFrom(...songs);
 
 describe("the catalogue as it ships", () => {
@@ -97,5 +100,11 @@ describe("the catalogue as it ships", () => {
             ids.add(song.id);
         }
         expect(ids.size).toBe(songs.length);
+    });
+
+    it("lists every score in one catalogue only", () => {
+        // An emptied exercise manifest shares nothing with the songs and proves nothing.
+        expect(exercises.length).toBeGreaterThan(0);
+        expect(sharedIds(songs, exercises)).toBeNull();
     });
 });
