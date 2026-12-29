@@ -173,7 +173,7 @@ function PlayPage({ scoreId }: { scoreId: string }) {
     const headFacts =
         score && readFacts && hasFacts(readFacts)
             ? {
-                  grade: gradeOf(headCodec, score.id, score.xml),
+                  grade: gradeOf(headCodec, score.id, score.xml, score.category),
                   bars: readFacts.bars,
                   tempo: readFacts.tempo,
               }
@@ -240,7 +240,11 @@ function PlayPage({ scoreId }: { scoreId: string }) {
                                 piece page naming a level with no way to see the rest of
                                 it sends the reader back to the catalogue to filter by
                                 hand. */}
-                            <ScoreGradeLink id={score.id} xml={score.xml} />
+                            <ScoreGradeLink
+                                id={score.id}
+                                xml={score.xml}
+                                category={score.category}
+                            />
                             {/* What the piece is, in numbers. Three thousand piece pages
                                 said a title, a composer and nothing else — thin for a
                                 reader deciding whether to open it, and identical in shape
@@ -273,6 +277,7 @@ function PlayPage({ scoreId }: { scoreId: string }) {
                         key={score.id}
                         id={score.id}
                         xml={score.xml}
+                        category={score.category}
                         title={score.title}
                         credit={provenanceLine(attribution)}
                         license={licenseLine(attribution) || undefined}

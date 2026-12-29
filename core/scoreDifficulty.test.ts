@@ -3,7 +3,9 @@
 // @vitest-environment jsdom
 
 import { domXmlCodec } from "../app/adapters/domXmlCodec";
+import { buildExerciseId, type ExerciseConfig, generateExercise } from "./exerciseGen";
 import { readIncipit } from "./incipit";
+import { songId } from "./songId";
 import type { XmlCodec } from "./xml";
 import { describe, expect, it } from "vitest";
 import {
@@ -257,6 +259,30 @@ describe("measureScore", () => {
         const measure = measureScore(domXmlCodec, "measure-rests", rests);
         expect(measure.grade).toBe(MAX_GRADE);
         expect(measure.notes).toBe(0);
+    });
+});
+
+describe("gradeOf with a named category", () => {
+    const bMajor: ExerciseConfig = {
+        type: "major-scale",
+        key: "b",
+        octaves: 1,
+        hands: "right",
+        inversion: 0,
+        interval: "single",
+    };
+    const xml = generateExercise(bMajor);
+
+    it("grades a fingerprint id on the category's scale, as the bake does by its named id", () => {
+        const grade = gradeOf(domXmlCodec, songId(xml), xml, "scale");
+        expect(grade).toBe(gradeOf(domXmlCodec, buildExerciseId(bMajor), xml));
+        expect(grade).toBe(7);
+    });
+
+    it("does not let a call without the category settle the grade of a later one", () => {
+        expect(gradeOf(domXmlCodec, "category-order-probe", xml)).toBe(1);
+        expect(gradeOf(domXmlCodec, "category-order-probe", xml, "scale")).toBe(7);
+        expect(gradeOf(domXmlCodec, "category-order-probe", xml)).toBe(1);
     });
 });
 

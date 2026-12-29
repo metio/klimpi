@@ -17,7 +17,7 @@ import type { PlayOptions } from "../../../core/playOptions";
 import { gradedTally } from "../../../core/matcher";
 import { runSettled, settleFinishedRun } from "../../../core/runEnd";
 import { tempoScale } from "../../../core/runOutcome";
-import { gradeOf } from "../../../core/scoreDifficulty";
+import { type Category, gradeOf } from "../../../core/scoreDifficulty";
 import { DEFAULT_KEY_RANGE, songKeyRange } from "../../../core/keyboardRange";
 import { type InstrumentRange, pitchRange } from "../../../core/instrumentRange";
 import { useInstrumentFit } from "../../hooks/useInstrumentFit";
@@ -92,6 +92,8 @@ const ROTATE_HINT_ID = "rotate";
 export type PlaySessionProps = {
     id: string;
     xml: string;
+    // Which category's boundaries the piece is graded against, where its id does not say.
+    category?: Category;
     title: string;
     // The provenance line burnt into an exported take video; empty means the
     // piece carries no credit beyond its title (a generated exercise).
@@ -140,6 +142,7 @@ export type PlaySessionProps = {
 function usePlaySessionValue({
     id,
     xml,
+    category,
     title,
     credit,
     license,
@@ -297,9 +300,12 @@ function usePlaySessionValue({
     const recorder = useRunRecorder(openingTempo, easeToward);
     const aids = sightRead.aids;
     // The piece's 1–8 difficulty grade, so "auto" beam mode can hide beam groups on the
-    // easy grades a beginner reads note-by-note. gradeOf is memoised by the content id, so
+    // easy grades a beginner reads note-by-note. gradeOf measures a content id once, so
     // this is a map lookup after the first render.
-    const grade = useMemo(() => gradeOf(xmlCodec, id, xml), [xmlCodec, id, xml]);
+    const grade = useMemo(
+        () => gradeOf(xmlCodec, id, xml, category),
+        [xmlCodec, id, xml, category],
+    );
     // A phone-sized viewport — narrow (portrait) OR short (landscape, where the width
     // alone would read as desktop). Drives the focus strip and a shorter staff box so the
     // keyboard never buries the notes, in either orientation.
