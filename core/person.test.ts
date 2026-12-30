@@ -398,6 +398,17 @@ describe("a credit that names more than one person", () => {
         expect(canonicalPeople("Henry Lemoine")).toEqual(["Henri Lemoine"]);
     });
 
+    it("keeps an undotted middle initial E or Y inside one name", () => {
+        // The one-letter conjunctions are lower case, so a capital between two names is an
+        // initial somebody typed without its full stop.
+        expect(canonicalPeople("John E Smith")).toEqual(["John E Smith"]);
+        expect(personSlugs("John E Smith")).toEqual(["john-e-smith"]);
+        expect(canonicalPeople("Maria Y Gonzalez")).toEqual(["Maria Y Gonzalez"]);
+        expect(personSlugs("Lemoine y Carulli")).toEqual(["henri-lemoine", "gustave-carulli"]);
+        // A longer conjunction cannot be an initial, so it joins two people in any case.
+        expect(canonicalPeople("Smith AND Jones")).toEqual(["Smith", "Jones"]);
+    });
+
     it("takes a slash as two people whether or not it is spaced", () => {
         // "Bellini/Chopin" written tight read as one composer nobody has heard of, while
         // the real pair sat elsewhere in the directory with their own pieces.

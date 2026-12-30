@@ -603,10 +603,15 @@ export function canonicalPeople(raw: string): string[] {
     // people as surely as "Joplin and Hayden" does. Matched as a whole word between
     // spaces, so "Ortega y Gasset" — one person, Spanish compound surname — would split
     // wrongly too; a credit like that belongs in JOINT_CREDITS, as the hyphenated pairs do.
+    // The one-letter conjunctions match in lower case only: a capital between two names is
+    // an initial typed without its full stop, and "John E Smith" is one person. The longer
+    // ones cannot be initials and match in any case, since "SMITH AND JONES" names two.
     // The slash needs no spaces around it. "Bellini/Chopin" and "Palestrina/Bovicelli" are
     // two people written tight, and read as one they made a page for a composer nobody has
     // heard of — while the real pair sat elsewhere in the directory with their own pieces.
-    const parts = cleaned.split(/\s*\/\s*|\s+&\s+|\s+\b(?:and|y|e|et|und|och)\b\s+/i);
+    const parts = cleaned.split(
+        /\s*\/\s*|\s+&\s+|\s+\b(?:[Aa][Nn][Dd]|[Ee][Tt]|[Uu][Nn][Dd]|[Oo][Cc][Hh]|y|e)\b\s+/,
+    );
     if (parts.length === 1) {
         // A credit that cleans away to nothing names nobody, and the empty list says so.
         // An empty string in the list reads as one person whose name is blank instead: the

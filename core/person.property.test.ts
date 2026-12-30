@@ -91,8 +91,8 @@ describe("composer names, however they arrive", () => {
     // A slug is an address, not a name, so the round trip runs through nameFromSlug. It
     // holds for names of the shape people have: a credit that is an attribution marker
     // rather than a person is empty by design, and one carrying a word the splitter reads
-    // as "and" — including a bare middle initial E or Y, which is why "George E. Hill"
-    // keeps its full stop — names two people rather than one.
+    // as "and" — "and", "et", "und" or "och" in any case, "y" or "e" in lower case —
+    // names two people rather than one.
     const arbPersonName = fc
         .array(
             fc
@@ -112,6 +112,29 @@ describe("composer names, however they arrive", () => {
                 fc.pre(slug !== "");
 
                 expect(personSlug(nameFromSlug(slug))).toBe(slug);
+            }),
+        );
+    });
+
+    // An initial typed without its full stop is a capital letter between two names, and
+    // every letter of the alphabet is somebody's. The longer conjunctions are left out of
+    // the words because they join two people in any case.
+    const arbNameWord = fc
+        .tuple(fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"), fc.stringMatching(/^[a-z]{2,8}$/))
+        .map(([initial, rest]) => initial + rest)
+        .filter((word) => !/^(?:and|und|och)$/i.test(word));
+    const arbInitialledName = fc
+        .tuple(
+            arbNameWord,
+            fc.option(fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"), { nil: undefined }),
+            arbNameWord,
+        )
+        .map((parts) => parts.filter((part) => part !== undefined).join(" "));
+
+    it("reads a name with a bare middle initial as one person", () => {
+        fc.assert(
+            fc.property(arbInitialledName, (name) => {
+                expect(canonicalPeople(name).length).toBeLessThanOrEqual(1);
             }),
         );
     });
