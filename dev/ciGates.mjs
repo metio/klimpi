@@ -16,6 +16,14 @@ export const BROWSER_INSTALL = "node dev/install-browsers.mjs";
 // Steps that set a job up rather than gate it.
 export const SETUP_COMMANDS = new Set(["npm ci", BROWSER_INSTALL]);
 
+// Only plain names may follow the browser install, so a gate chained to it stays a raw command.
+function isSetup(command) {
+    const names = command.startsWith(`${BROWSER_INSTALL} `)
+        ? command.slice(BROWSER_INSTALL.length)
+        : "";
+    return SETUP_COMMANDS.has(command) || /^(\s+[a-z][a-z-]*)+$/.test(names);
+}
+
 // The lines of a workflow that install browsers or their system packages through Playwright
 // itself, which has no limit and no second mirror. Every line counts, so one inside a
 // `run: |` block is found too; a command split by backslashes is one line, named by the
@@ -65,7 +73,7 @@ export function gatesInWorkflow(path = ".github/workflows/verify.yml") {
             continue;
         }
         const command = invocation[1].trim();
-        if (SETUP_COMMANDS.has(command)) {
+        if (isSetup(command)) {
             continue;
         }
         const wrapper = command.match(/^(ci-[a-z0-9-]+)\b/);

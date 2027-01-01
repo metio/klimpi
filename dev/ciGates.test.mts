@@ -82,11 +82,23 @@ it("takes the install script for setup and the raw install for a raw command", (
         const path = join(directory, "verify.yml");
         const job = (name: string, command: string) =>
             `  ${name}:\n    steps:\n      - run: ${command}\n`;
-        writeFileSync(
-            path,
-            `jobs:\n${job("good", "node dev/install-browsers.mjs")}${job("bad", RAW_INSTALL)}`,
-        );
-        expect(gatesInWorkflow(path).raw).toEqual([{ job: "bad", command: RAW_INSTALL }]);
+        const chained = "node dev/install-browsers.mjs chromium && npm test";
+        const jobs = [
+            job("default", "node dev/install-browsers.mjs"),
+            job("one", "node dev/install-browsers.mjs chromium"),
+            job("two", "node dev/install-browsers.mjs chromium firefox"),
+            job("raw", RAW_INSTALL),
+            job("chained", chained),
+        ];
+        writeFileSync(path, `jobs:\n${jobs.join("")}`);
+        expect(gatesInWorkflow(path)).toEqual({
+            wrappers: [],
+            jobs: [],
+            raw: [
+                { job: "raw", command: RAW_INSTALL },
+                { job: "chained", command: chained },
+            ],
+        });
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }

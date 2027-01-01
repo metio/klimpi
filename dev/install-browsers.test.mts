@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: The Klimpi Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
     installBrowsers,
@@ -116,6 +120,16 @@ describe("installBrowsers", () => {
         expect(lines).toContain("try 2 of 3: done after 20 s");
         expect(count(UNPACK)).toBe(1);
         expectLimitsOnDownloadsOnly(calls);
+    });
+
+    it("counts a download that had to be killed as ended at its limit", async () => {
+        const { install, count, lines } = machine({
+            [DOWNLOAD]: [{ code: 137, takes: 120 }, { takes: 20 }],
+            [UPDATE]: [{}],
+        });
+        await install();
+        expect(lines).toContain("try 1 of 3: ended at its limit after 120 s");
+        expect(count(UPDATE)).toBe(1);
     });
 
     it("repeats an update that was cut off", async () => {
@@ -234,4 +248,22 @@ it("reads mirrors by priority and writes the chosen one in front", () => {
 it("reads the names of a dry run only when their number is the one it announces", () => {
     expect(missingPackages(`a notice\n${MISSING}`)).toEqual(["libone", "libtwo:amd64"]);
     expect(() => missingPackages(MISSING.replace("(2)", "(3)"))).toThrow("libone");
+});
+
+it("exits 1 with one error line when the install fails", () => {
+    // No command resolves on an empty PATH, so nothing of the machine is touched.
+    const empty = mkdtempSync(join(tmpdir(), "klimpi-path-"));
+    try {
+        const run = spawnSync(process.execPath, [resolve("dev/install-browsers.mjs")], {
+            env: { PATH: empty },
+            encoding: "utf8",
+        });
+        expect(run.status).toBe(1);
+        const errors = run.stdout.split("\n").filter((line) => line.startsWith("::error"));
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain("::error title=Browser install failed::browser install: ");
+        expect(errors[0]).toContain("try 3 of 3");
+    } finally {
+        rmSync(empty, { recursive: true, force: true });
+    }
 });
