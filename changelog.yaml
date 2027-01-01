@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: The Klimpi Authors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+- date: 2027-01-02
+  entries:
+    - |-
+      **Listen takes over from a sight-read's study time.** Pressing Listen while the
+      countdown ran played the piece with the countdown still up, and a run could begin by
+      itself after you stopped listening. Now the countdown goes when Listen starts, and
+      the next run waits until you press Practice.
+
 - date: 2026-12-29
   entries:
     - |-

@@ -10,6 +10,16 @@ import type { Release } from "./changelog";
 
 export const LATEST_RELEASES: Release[] = [
     {
+        date: "2027-01-02",
+        label: null,
+        entries: [
+            {
+                body: "**Listen takes over from a sight-read's study time.** Pressing Listen while the\ncountdown ran played the piece with the countdown still up, and a run could begin by\nitself after you stopped listening. Now the countdown goes when Listen starts, and\nthe next run waits until you press Practice.",
+                twip: true,
+            },
+        ],
+    },
+    {
         date: "2026-12-29",
         label: null,
         entries: [
@@ -35,16 +45,6 @@ export const LATEST_RELEASES: Release[] = [
             },
             {
                 body: "**MusicXML files with odd values open and save properly.** A file with an impossible\ntempo used to open in Compose with all its notes piled up at the start; it now opens\nat a sensible tempo. And if your keyboard is shifted to notes far below a piano's\nlowest key, the MusicXML you download writes them an octave up, where other programs\ncan read them.",
-                twip: true,
-            },
-        ],
-    },
-    {
-        date: "2026-12-24",
-        label: null,
-        entries: [
-            {
-                body: "**Restoring a score backup keeps the composer you typed.** When you imported a score\nand filled in or changed its composer, a backup remembered your name but restoring it\nput back whatever the file itself said, or nothing at all. The composer you typed now\ncomes back with the score, and so does a composer you cleared.",
                 twip: true,
             },
         ],

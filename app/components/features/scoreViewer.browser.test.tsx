@@ -1648,6 +1648,42 @@ describe("ScoreViewer", () => {
                 screen.getByRole("button", { name: "Practice" }).getAttribute("aria-pressed"),
             ).toBe("false");
         });
+
+        // Practice pressed with the shortest study, and the countdown on screen.
+        const startStudy = async () => {
+            vi.spyOn(Element.prototype, "requestFullscreen").mockResolvedValue(undefined);
+            await armSightRead();
+            reveal(m.run_group_practice_title);
+            choose(m.sight_read_study, m.sight_read_study_seconds({ seconds: 5 }));
+            fireEvent.click(await awaitReady());
+            await screen.findByText(/Reading it through/);
+        };
+        const pressedState = (name: string) =>
+            screen.getByRole("button", { name }).getAttribute("aria-pressed");
+        // Longer than the study, so a run still on its way would have begun.
+        const outlastStudy = () => new Promise((resolve) => setTimeout(resolve, 5500));
+
+        it("ends the study when Listen takes the surface", async () => {
+            await startStudy();
+
+            fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+
+            await waitFor(() => expect(pressedState("Listen")).toBe("true"));
+            expect(screen.queryByText(/Reading it through/)).toBeNull();
+            expect(pressedState("Practice")).toBe("false");
+        });
+
+        it("starts no run once a Listen that ended the study is stopped", async () => {
+            await startStudy();
+            fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+            await waitFor(() => expect(pressedState("Listen")).toBe("true"));
+
+            fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+            await outlastStudy();
+
+            expect(pressedState("Practice")).toBe("false");
+            expect(screen.queryByRole("button", { name: "Restart" })).toBeNull();
+        });
     });
 
     // A note found only after a wrong key reads amber, so the finished score shows

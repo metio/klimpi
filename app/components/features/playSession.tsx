@@ -1058,6 +1058,10 @@ function usePlaySessionValue({
             endFinishedRun();
             enterPlayFullscreen();
         }
+        // A sight-read still counting down gives the surface up too, or its run would begin
+        // over the playback, or by itself once the playback stops.
+        startPress.cancel();
+        sightRead.cancel();
         stopSelfPaced();
         // Before Listen touches the cursor: collecting the lookahead walks it, and a walk
         // afterwards would drag Listen's own position back to the top of the piece.
