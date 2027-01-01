@@ -431,7 +431,6 @@ export function useScoreMatcher(
         forgiving?: boolean;
     } = {},
 ) {
-    const [practicing, setPracticing] = useState(false);
     const [expected, setExpected] = useState<number[]>([]);
     // The next few positions to play, for the notes-highway look-ahead — updated
     // wherever `expected` is, so the two never drift.
@@ -453,6 +452,8 @@ export function useScoreMatcher(
     const [bar, setBar] = useState(0);
     const stateRef = useRef<MatcherState | null>(null);
     const wrongSeq = useRef(0);
+    // Whether a run is matching notes, so a key or a lookahead finds it or does not. Who
+    // holds the play surface is not asked here.
     const practicingRef = useRef(false);
     // Whom to tell that the run in progress came to its end.
     const onEndRef = useRef<() => void>(() => {});
@@ -491,7 +492,6 @@ export function useScoreMatcher(
     const stop = useCallback(() => {
         practicingRef.current = false;
         getOsmd()?.cursor?.hide();
-        setPracticing(false);
     }, [getOsmd]);
 
     // Forget that the last run finished. Stopping leaves the completion standing, since a
@@ -659,7 +659,6 @@ export function useScoreMatcher(
             setMissedHere(false);
             setComplete(false);
             setRange(stepRange(steps));
-            setPracticing(true);
             return true;
         },
         [getOsmd, publish],
@@ -776,7 +775,6 @@ export function useScoreMatcher(
                 osmd.cursor.hide();
                 practicingRef.current = false;
                 setComplete(true);
-                setPracticing(false);
                 onEndRef.current();
             }
         },
@@ -784,7 +782,6 @@ export function useScoreMatcher(
     );
 
     return {
-        practicing,
         expected,
         upcoming,
         done,

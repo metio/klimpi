@@ -16,6 +16,7 @@ import { beamsVisible } from "../../../core/beams";
 import type { PlayOptions } from "../../../core/playOptions";
 import { gradedTally } from "../../../core/matcher";
 import { runSettled, settleFinishedRun } from "../../../core/runEnd";
+import { isPerforming, isPlayback } from "../../../core/surfaceOwner";
 import { tempoScale } from "../../../core/runOutcome";
 import { type Category, gradeOf } from "../../../core/scoreDifficulty";
 import { DEFAULT_KEY_RANGE, songKeyRange } from "../../../core/keyboardRange";
@@ -54,7 +55,6 @@ import { useEndRun } from "../../hooks/useEndRun";
 import { useHeldPedals } from "../../hooks/useHeldPedals";
 import { useVoiceCommitment } from "../../hooks/useVoiceCommitment";
 import { useLatest } from "../../hooks/useLatest";
-import { useLatestPress } from "../../hooks/useLatestPress";
 import { useNoteFunnel } from "../../hooks/useNoteFunnel";
 import { useRunGrading } from "../../hooks/useRunGrading";
 import { useRunRecorder } from "../../hooks/useRunRecorder";
@@ -70,6 +70,7 @@ import { useSamplePrefetch } from "../../hooks/useSamplePrefetch";
 import { useHiddenNotes } from "../../hooks/useHiddenNotes";
 import { useNoteLabels } from "../../hooks/useNoteLabels";
 import { useSightRead } from "../../hooks/useSightRead";
+import { useSurfaceOwner } from "../../hooks/useSurfaceOwner";
 import { useVanishingBars } from "../../hooks/useVanishingBars";
 import { useSynth } from "../../hooks/useSynth";
 import { useTempoControls } from "../../hooks/useTempoControls";
@@ -168,9 +169,6 @@ function usePlaySessionValue({
     // through it, which is what lets the announcement flow from the render rather than
     // from an effect trying to notice one.
     const prefetchSamplesRef = useRef<() => void>(() => {});
-    // Claims the current attempt to start a run: a sight-read's study countdown lets
-    // the player act again before the run begins, and only the newest press may start.
-    const startPress = useLatestPress();
     // Step indices where a wrong key was played before the right one. A note cleared
     // from here reads amber rather than green: the score then shows where the run
     // actually hesitated, which a uniform green cannot.
@@ -292,6 +290,17 @@ function usePlaySessionValue({
         forgiving,
         highway: reading.highway,
     });
+    // Who holds the play surface. Every start, stop and natural end below goes through it,
+    // and every control that depends on what is running reads it. The stops reach engines
+    // built further down, and are only called once those exist.
+    const { owner, surface } = useSurfaceOwner({
+        study: sightRead.cancel,
+        playback: () => listenPlayback.stop(),
+        selfPaced: (options) => stopSelfPaced(options),
+        keepUp: () => keepUp.stop(),
+    });
+    const practising = owner.kind === "practising";
+    const keepingUp = owner.kind === "keepingUp";
 
     // The run's recording, and the run-scoped tempo/partial bookkeeping that travels with
     // it. Six callers that never meet share this one capture — the matcher's cleared
@@ -394,17 +403,9 @@ function usePlaySessionValue({
         showFingerings: aids.showFingerings,
         scrollFollow,
         onReload: () => {
-            listenPlayback.stop();
-            keepUp.stop();
-            stopSelfPaced();
+            surface.release();
             // The engraving the lookahead was read from is gone.
             matcher.resetPreview();
-            // A run already on its way — a sight-read counting down before it begins —
-            // must not arrive after the player has stopped. Dropping the claim stops the
-            // start; cancelling the countdown stops the timer and clears it off screen,
-            // which it would otherwise keep ticking on a surface nobody is looking at.
-            startPress.cancel();
-            sightRead.cancel();
         },
         onRendered: ({ bars, freshPiece }) => {
             // The recordings this engraving asks for. A transposed passage needs the notes
@@ -550,10 +551,10 @@ function usePlaySessionValue({
     // whatever the metronome toggle; a self-paced run honours the toggle.
     const [metronomeAccent] = usePref("metronomeAccent");
     useMetronome(
-        metronomeOn || keepUp.running,
-        keepUp.running ? tempo : adaptive ? liveTempo : tempo,
+        metronomeOn || keepingUp,
+        keepingUp ? tempo : adaptive ? liveTempo : tempo,
         beatsPerBar ?? 4,
-        keepUp.running ? 1 : subdivision,
+        keepingUp ? 1 : subdivision,
         metronomeAccent,
     );
 
@@ -730,7 +731,7 @@ function usePlaySessionValue({
     // screen while any of these ring, so the last note plays out for as long as it is
     // held instead of being cut off the instant the run completes.
     const funnel = useNoteFunnel({
-        keepUpActive: keepUp.active,
+        keepUpActive: () => surface.read().kind === "keepingUp",
         registerKeepUp: keepUp.registerNote,
         registerNote: matcher.registerNote,
         markImprecise: recorder.markImprecise,
@@ -755,21 +756,20 @@ function usePlaySessionValue({
         id,
         canShareGhost,
         getOsmd,
-        practicing: matcher.practicing,
+        practicing: practising,
         complete: matcher.complete,
         runStartedAt,
     });
 
     // Section looping: the loop range, the click-to-select, and the red overlay that OSMD's
     // fresh SVG drops on each render (repainted off renderVersion). A click builds the range
-    // only when the score is idle — not mid-run or mid-playback (canSelect), read at click
-    // time so it can see the transports created below.
+    // only when nobody holds the surface (canSelect), read at click time.
     const loop = useLoopSelection({
         containerRef,
         measureBoxes,
         measureCount,
         renderVersion: score.renderVersion,
-        canSelect: () => !matcher.practicing && !listenPlayback.active() && measureCount > 1,
+        canSelect: () => surface.read().kind === "idle" && measureCount > 1,
         // A tap with the loop off puts the cursor at that bar, so Practice and Listen
         // pick up from the tapped spot instead of the top or the last handoff.
         onBareClick: (bar) => {
@@ -795,21 +795,15 @@ function usePlaySessionValue({
     // service-worker reload arriving mid-run waits until the run ends. The
     // effect cleanup ends it on finish, abort or unmount alike.
     useEffect(() => {
-        if (!matcher.practicing) {
+        if (!practising) {
             return;
         }
         return services.activity.begin();
-    }, [matcher.practicing, services.activity]);
+    }, [practising, services.activity]);
 
     // The listening transport — Listen and take-replay share one cursor walk, one clock,
-    // one stop. It reads the loop range and tempo live, marks the score as painted when its
-    // trail lands, and leaves the cursor shown if the matcher owns it.
-    // Read live, like every other reader Listen is handed: Listen started from a run
-    // captures this in the closure it ends with, and by then the run it stopped has long
-    // since committed as stopped — a value snapshot would still say practising and leave
-    // the cursor parked on the last note.
-    const practicingRef = useLatest(matcher.practicing);
-    const isPracticing = useCallback(() => practicingRef.current, []);
+    // one stop. It reads the loop range and tempo live, and marks the score as painted when
+    // its trail lands.
     const listenPlayback = useListenPlayback({
         getOsmd,
         synth,
@@ -829,7 +823,6 @@ function usePlaySessionValue({
         // mean losing it the moment the computer takes over the music.
         onPosition: matcher.preview,
         markPainted,
-        isPracticing,
         // Light the notes on a connected instrument as Listen plays them, and let
         // them go the moment playback stops.
         echoNote,
@@ -845,20 +838,22 @@ function usePlaySessionValue({
     // Closing full screen used only to close full screen: Listen and the play-along carried
     // on underneath, sounding the piece with nothing on screen to stop them, and re-opening
     // full screen dropped you back into a performance already in progress. A self-paced run
-    // is left alone — it makes no sound of its own and waits indefinitely, so there is
-    // nothing to interrupt.
+    // and a study are left to useEndRun, which settles what a run still owes before it
+    // stops anything.
     const leavePlaySurface = useCallback(() => {
-        listenPlayback.stop();
-        keepUp.stop();
+        const holder = surface.read();
+        if (isPlayback(holder) || holder.kind === "keepingUp") {
+            surface.release();
+        }
         exitFullscreen();
-    }, [listenPlayback, keepUp, exitFullscreen]);
+    }, [surface, exitFullscreen]);
 
     // Re-centre the treadmill as the matcher advances through the piece — the cursor
-    // position isn't a value centerCursor reads, so depend on done/practicing to fire it.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: done/practicing are the advance signal, not centerCursor inputs
+    // position isn't a value centerCursor reads, so depend on done/practising to fire it.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: done/practising are the advance signal, not centerCursor inputs
     useEffect(() => {
         centerCursor();
-    }, [centerCursor, matcher.done, matcher.practicing]);
+    }, [centerCursor, matcher.done, practising]);
 
     // Grade a run once it completes. The whole decision lives in useRunGrading, which
     // needs none of the surface — only the matcher's counters and the capture — so a
@@ -974,16 +969,10 @@ function usePlaySessionValue({
     // which also silences the module-singleton audio engine on unmount.
     useEndRun({
         active: fullscreen,
-        stillPlaying: () => listenPlayback.active() || keepUp.active() || matcher.practicing,
-        stopListen: listenPlayback.stop,
+        stillPlaying: () => isPerforming(surface.read()),
         gradeOwedRun: grading.gradeIfOwed,
         saveOwedTake: takes.saveIfOwed,
-        stopKeepUp: keepUp.stop,
-        stopSelfPaced,
-        cancelPendingStart: () => {
-            startPress.cancel();
-            sightRead.cancel();
-        },
+        release: surface.release,
         restoreScore: () => {
             hidden.restore();
             vanishing.restore();
@@ -1000,7 +989,7 @@ function usePlaySessionValue({
     // Each run commits to an instrument as it starts; the commitment is let go of once
     // nothing is playing, so between runs a note is the recorded piano whenever its
     // recording is there.
-    useVoiceCommitment(listenPlayback.playing || keepUp.running || matcher.practicing);
+    useVoiceCommitment(isPerforming(owner));
 
     // A keyboard that lights its own keys shows the position the run is on, from the
     // same look-ahead the notes highway draws. `aids.noteHints` is the policy already
@@ -1009,7 +998,7 @@ function usePlaySessionValue({
     useKeyLights({
         lights: keyLights,
         enabled: keyLightsOn,
-        practicing: matcher.practicing,
+        practicing: practising,
         hints: aids.noteHints,
         missedHere: matcher.missedHere,
         upcoming: matcher.upcoming,
@@ -1038,8 +1027,17 @@ function usePlaySessionValue({
             forget: matcher.reset,
         });
 
-    // Start Listen: the play surface goes full screen, any self-paced run stops, and the
-    // transport walks the cursor from wherever it sits — the note Practice was on when
+    // Start an engine for the owner that has just taken the surface. The engine gives the
+    // surface up when it ends by itself, and at once when it finds nothing to play.
+    const startUnder = (claim: number, start: (onEnd: () => void) => boolean) => {
+        const onEnd = () => surface.end(claim);
+        if (!start(onEnd)) {
+            onEnd();
+        }
+    };
+
+    // Start Listen: the play surface goes full screen, any self-paced run or study stops, and
+    // the transport walks the cursor from wherever it sits — the note Practice was on when
     // handing over, or where a paused run left off — instead of rewinding, so play can pass
     // back and forth without losing the place.
     // `onStage` says whether this came from the full-screen transport or from the resting
@@ -1047,9 +1045,10 @@ function usePlaySessionValue({
     // BEFORE committing to the playing surface, so answering it by throwing the reader into
     // full screen would be answering a different question.
     const listen = (onStage = true) => {
-        if (listenPlayback.active() || keepUp.active()) {
+        if (!surface.admits({ kind: "listen" })) {
             return;
         }
+        // Read first: the stops hide the cursor, and the lookahead below walks it.
         const from = resumePoint();
         const at = resumeOrdinal();
         if (onStage) {
@@ -1058,11 +1057,10 @@ function usePlaySessionValue({
             endFinishedRun();
             enterPlayFullscreen();
         }
-        // A sight-read still counting down gives the surface up too, or its run would begin
-        // over the playback, or by itself once the playback stops.
-        startPress.cancel();
-        sightRead.cancel();
-        stopSelfPaced();
+        const claim = surface.take({ kind: "listen" });
+        if (claim === null) {
+            return;
+        }
         // Before Listen touches the cursor: collecting the lookahead walks it, and a walk
         // afterwards would drag Listen's own position back to the top of the piece.
         matcher.preview(from);
@@ -1074,21 +1072,21 @@ function usePlaySessionValue({
             hidden.conceal();
         }
         synth.commitVoice();
-        listenPlayback.start(from, at);
+        startUnder(claim, (onEnd) => listenPlayback.start(from, at, onEnd));
     };
 
     // Restart Listen from the top (or the loop's start bar). The trail wipes like a
     // fresh practice run, so the blue tells the story of this pass only.
     const restartListen = () => {
-        if (!listenPlayback.playing) {
+        const claim = surface.take({ kind: "restartListen" });
+        if (claim === null) {
             return;
         }
-        listenPlayback.stop();
         if (score.painted()) {
             score.wipePaint();
         }
         synth.commitVoice();
-        listenPlayback.start(0);
+        startUnder(claim, (onEnd) => listenPlayback.start(0, -1, onEnd));
     };
 
     // Wipe the self-paced run's result and the earned milestone. A fresh self-paced run
@@ -1104,17 +1102,15 @@ function usePlaySessionValue({
     // run stops, last run's result and colours wipe, and the keep-up clock takes over —
     // scoring only the practised hand, exactly as self-paced practice does.
     const playAlong = () => {
-        const osmd = getOsmd();
-        if (!osmd || keepUp.active()) {
+        if (!getOsmd() || !surface.admits({ kind: "keepUp" })) {
             return;
         }
-        // Take over from Listen rather than refusing while it plays, exactly as the
-        // self-paced run does. Refusing made the button dead: press Listen, press Practice,
-        // and nothing at all happened — no run, no full screen, no reason given.
-        listenPlayback.stop();
         endFinishedRun();
         enterPlayFullscreen();
-        stopSelfPaced();
+        const claim = surface.take({ kind: "keepUp" });
+        if (claim === null) {
+            return;
+        }
         // Before the play-along takes the cursor over: collecting the lookahead walks it,
         // and a walk afterwards would drag the run's own position back to the top.
         matcher.preview(0);
@@ -1129,28 +1125,36 @@ function usePlaySessionValue({
         }
         const accompany = duet && activeHand !== "both";
         synth.commitVoice();
-        keepUp.start({ hand: activeHand, guideNotes, accompany });
+        startUnder(claim, (onEnd) =>
+            keepUp.start({ hand: activeHand, guideNotes, accompany, onEnd }),
+        );
     };
+
+    // Stop whatever holds the surface: what every pressed transport button does.
+    const stop = () => surface.release();
 
     const saveCurrentTake = () => takes.saveNow(runResult.grade);
 
-    // Replay a saved take: any Listen in progress hands the transport over, and the
-    // self-paced matcher stops so the replay owns the cursor.
+    // Replay a saved take. Whatever holds the surface hands it over, so the replay has the
+    // cursor to itself.
     const replayTake = (take: Take) => {
-        stopSelfPaced();
+        const claim = surface.take({ kind: "replay", takeId: take.id });
+        if (claim === null) {
+            return;
+        }
         synth.commitVoice();
-        listenPlayback.replay(take);
+        startUnder(claim, (onEnd) => listenPlayback.replay(take, onEnd));
     };
 
     const deleteTake = (takeId: string) => {
-        if (listenPlayback.activeReplayId === takeId) {
-            listenPlayback.stop();
+        const holder = surface.read();
+        if (holder.kind === "replaying" && holder.takeId === takeId) {
+            surface.release();
         }
         takesList.remove(takeId);
     };
 
     const practice = (resume = true) => {
-        const isMine = startPress.press();
         // A completed run whose auto-take-save is still pending — the player pressed Practice
         // or Restart while still holding the final note, before its release fired the deferred
         // save — would be lost once the capture and completion latch are replaced below. Save
@@ -1169,14 +1173,15 @@ function usePlaySessionValue({
         const fromOrdinal = resume ? resumeOrdinal() : null;
         const partial = fromOrdinal !== null && fromOrdinal > 0;
         enterPlayFullscreen();
-        listenPlayback.stop();
+        // A Restart mid-run replaces a run that is still matching, and taking the surface
+        // stops it here. Left matching through a study, it would take the keys pressed while
+        // studying, finish on them, and spend the grade and the take on itself. The cursor
+        // has been read for the resume point already, so stopping here loses nothing.
+        const claim = surface.take({ kind: "practise", study: sightRead.on });
+        if (claim === null) {
+            return;
+        }
         clearSelfPacedResult();
-        // A Restart mid-run replaces a run that is still matching. Off sight-read the new
-        // run takes over at once below, but a sight-read starts it only after the study
-        // countdown, and a run left matching through that gap would take the keys pressed
-        // while studying, finish on them, and spend the grade and the take on itself. The
-        // cursor has been read for the resume point already, so stopping here loses nothing.
-        stopSelfPaced();
         recorder.begin({
             tempo,
             partial,
@@ -1213,25 +1218,22 @@ function usePlaySessionValue({
         // you're not practising (inert unless the duet is on).
         accompaniment.prime();
         // Everything above prepares the run; this starts it. Held apart because a
-        // sight-read waits out its study countdown first, and in that gap the player
-        // can press Listen, Stop or Practice again — so the start is claimed by a
-        // token and dropped if anything since has taken the surface. Without that, a
-        // countdown resolving late would start a run over whatever is now playing.
+        // sight-read waits out its study countdown first.
         const begin = () => {
-            if (!isMine() || listenPlayback.active() || keepUp.active()) {
-                return;
-            }
             // With the section loop on, Practice drills the selected bars on repeat, the
             // same range Listen laps, instead of running the whole piece once.
             // One piano for the whole run, whatever arrives while it plays.
             synth.commitVoice();
-            matcher.start(
-                from,
-                loop.on ? { from: loop.from, to: loop.to } : null,
-                // Which PASS to resume on. A printed onset names two places on a repeated
-                // piece; the cursor position it was read at names one, so a handoff from
-                // Listen mid-repeat carries on over the pass that was playing.
-                fromOrdinal,
+            startUnder(claim, (onEnd) =>
+                matcher.start(
+                    from,
+                    loop.on ? { from: loop.from, to: loop.to } : null,
+                    // Which PASS to resume on. A printed onset names two places on a repeated
+                    // piece; the cursor position it was read at names one, so a handoff from
+                    // Listen mid-repeat carries on over the pass that was playing.
+                    fromOrdinal,
+                    onEnd,
+                ),
             );
         };
         // A sight-read gets its moment to take the piece in first — key, metre, shape —
@@ -1239,10 +1241,17 @@ function usePlaySessionValue({
         // deferring every run by even a microtask would let a Listen pressed straight
         // after Practice be overtaken by the run it just replaced.
         if (sightRead.on) {
-            // A cancelled countdown never resolves, so the run it belonged to is
-            // simply never started. Should the countdown ever fail instead, the run
-            // stays unstarted rather than surfacing as an unhandled rejection.
-            void sightRead.study().then(begin, () => {});
+            // In the study the player can press Listen, Stop or Practice again. The run
+            // starts only if the surface is still held under this claim. A study that was
+            // cancelled, or that failed, gives the surface up.
+            const giveUp = () => surface.end(claim);
+            void sightRead.study().then((ranOut) => {
+                if (!ranOut) {
+                    giveUp();
+                } else if (surface.begin(claim)) {
+                    begin();
+                }
+            }, giveUp);
             return;
         }
         begin();
@@ -1257,20 +1266,19 @@ function usePlaySessionValue({
             return [];
         }
         // A keep-up run owns the input on its own clock, so the keys follow its beat.
-        if (keepUp.running) {
+        if (keepingUp) {
             return keepUp.expected;
         }
         const helping =
             aids.noteHints === "always" || (aids.noteHints === "miss" && matcher.missedHere);
         return helping ? matcher.expected : [];
     })();
-    // A run ending — stop, restart or completion all drop `practicing` — leaves no
-    // note left to hold, so drain any fills still shrinking.
+    // A run that is over leaves no note to hold, so drain any fills still shrinking.
     useEffect(() => {
-        if (!matcher.practicing) {
+        if (!practising) {
             holdIndicator.clear();
         }
-    }, [matcher.practicing, holdIndicator.clear]);
+    }, [practising, holdIndicator.clear]);
 
     // The run's tempo re-referenced to the piece's own, so the results panel reads the
     // lagging hand at the same scale the share grid was built with.
@@ -1491,6 +1499,9 @@ function usePlaySessionValue({
     // What the split buys is above: a tweak in the setup panel no longer touches the
     // score, the keyboard or the result panel, because those three values do hold.
     const run = {
+        // Who holds the surface, and the way to take it from them.
+        owner,
+        stop,
         // Transports and the run.
         matcher,
         keepUp,
@@ -1512,7 +1523,6 @@ function usePlaySessionValue({
         listen,
         restartListen,
         practice,
-        stopPractice: stopSelfPaced,
         playAlong,
         saveCurrentTake,
         replayTake,

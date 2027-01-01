@@ -47,7 +47,6 @@ export function useListenPlayback({
     onPosition,
     marks = NO_SCORE_MARKS,
     markPainted,
-    isPracticing,
     // Light each played note on a connected instrument. Passed in rather than taken
     // from the MIDI context: playback is about sound and cursor, and a hook that
     // reached for a provider could not be used — or tested — outside one.
@@ -82,9 +81,6 @@ export function useListenPlayback({
     marks?: ScoreMarks;
     // The trail colours the score; the surface tracks that something is painted.
     markPainted: () => void;
-    // Whether a self-paced run owns the cursor — stopping playback then leaves
-    // the cursor shown where the matcher is using it.
-    isPracticing: () => boolean;
     echoNote?: (note: number, velocity: number, durationMs: number) => void;
     // Release everything the echo is still holding — playback stopping is a request
     // for silence on the instrument too, not only in the browser.
@@ -101,16 +97,13 @@ export function useListenPlayback({
     // time a new marks object arrives, and what it needs is whatever is current when a
     // playback actually starts.
     const marksRef = useLatest(marks);
-    const [playing, setPlaying] = useState(false);
     // Which notes are sounding at this moment, and in which hand — the on-screen keyboard
     // lights them. Not derived from the step model by the surface, because "now" is a fact
     // only this clock knows: the position being sounded, not the one the cursor is drawn on
     // (an ornament leaves the cursor where it is) and not the one the matcher last saw.
     const [sounding, setSounding] = useState<ReadonlyMap<number, Hand2>>(NOTHING_SOUNDING);
-    // The take currently replaying, for the takes list to mark.
-    const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
-    // Tracks playback synchronously, so a second click that lands before the
-    // `playing` state has re-rendered can't start a second cursor loop.
+    // Whether this transport's own timers are armed, so a second start cannot set a second
+    // cursor loop going. Who holds the play surface is not asked here.
     const activeRef = useRef(false);
     // The notes lit as "now sounding", held so the highlight can be lifted when
     // the cursor moves on and when playback stops.
@@ -119,9 +112,6 @@ export function useListenPlayback({
     // needs to know which, so the note sounding at the moment of a stop or a
     // Listen→Practice handoff joins the trail instead of snapping back to black.
     const modeRef = useRef<"listen" | "replay" | null>(null);
-
-    // Whether the transport currently owns the cursor — synchronous.
-    const active = () => activeRef.current;
 
     // Everything a stop does except cut the sound. A pass that plays to its end calls this
     // alone, so its last notes ring out for the length the score gives them.
@@ -140,12 +130,8 @@ export function useListenPlayback({
         modeRef.current = null;
         setSounding(NOTHING_SOUNDING);
         highlightRef.current = [];
-        if (!isPracticing()) {
-            getOsmd()?.cursor?.hide();
-        }
+        getOsmd()?.cursor?.hide();
         activeRef.current = false;
-        setPlaying(false);
-        setActiveReplayId(null);
     };
 
     // A stop the player asked for, or another transport taking over. A strike is scheduled
@@ -206,7 +192,6 @@ export function useListenPlayback({
             step = 0;
         }
         cursor.show();
-        setPlaying(true);
         const tick = () => {
             const range = loop();
             // Past the loop's last bar (or the score's end while looping), jump back
@@ -314,11 +299,9 @@ export function useListenPlayback({
         }
         activeRef.current = true;
         modeRef.current = "replay";
-        setActiveReplayId(take.id);
         const cursor: Cursor = osmd.cursor;
         cursor.reset();
         cursor.show();
-        setPlaying(true);
         const events = toReplayEvents(take.composition);
         let step = 0;
         const tick = () => {
@@ -355,8 +338,7 @@ export function useListenPlayback({
     // Stable entry points over the closures above, which are rebuilt every render so they
     // read the live props: a consumer memoised on this hook's result must be able to hold,
     // or the play session's contexts change value on every note.
-    const api = useLatest({ active, start, replay, stop });
-    const activeNow = useCallback(() => api.current.active(), []);
+    const api = useLatest({ start, replay, stop });
     const startAt = useCallback(
         (from: number, at?: number, onEnd?: () => void) => api.current.start(from, at, onEnd),
         [],
@@ -374,15 +356,12 @@ export function useListenPlayback({
     }, []);
     return useMemo(
         () => ({
-            playing,
-            activeReplayId,
             sounding,
-            active: activeNow,
             start: startAt,
             replay: replayTake,
             stop: stopNow,
             retarget,
         }),
-        [playing, activeReplayId, sounding, activeNow, startAt, replayTake, stopNow, retarget],
+        [sounding, startAt, replayTake, stopNow, retarget],
     );
 }

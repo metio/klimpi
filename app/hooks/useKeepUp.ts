@@ -168,8 +168,7 @@ export function useKeepUp({
     // run sounded. The player's own strikes go out on the synth itself: they are the
     // player's notes.
     const strikes = useOwnedStrikes(synth, "keep up");
-    // Live during a play-along run, then the result once it finishes.
-    const [running, setRunning] = useState(false);
+    // Counted up during a run; the result comes once it finishes.
     const [progress, setProgress] = useState({ inTime: 0, done: 0 });
     // How long the position now open lasts, in real milliseconds at the tempo being played.
     // The notes highway reads it to descend at exactly the music's pace: told how long the
@@ -179,8 +178,9 @@ export function useKeepUp({
     // The pitches of the beat currently open, for the on-screen keyboard to light —
     // cleared when no run owns the input so stale keys never linger lit.
     const [expected, setExpected] = useState<number[]>([]);
-    // Synchronous "a run owns the input" flag, read by the MIDI routing before
-    // the `running` state has re-rendered.
+    // Whether this run's own timers are armed, so a second start, a late verdict or a key
+    // arriving after the stop finds nothing to act on. Who holds the play surface is not
+    // asked here.
     const activeRef = useRef(false);
     // The pure play-along scorer (core/keepUp), advanced by the timer loop and
     // the MIDI handler between renders.
@@ -190,9 +190,6 @@ export function useKeepUp({
     // The noteheads of the beat that has closed but is still open to a late strike, so
     // its verdict can colour them once the window has passed.
     const closingNotesRef = useRef<SVGElement[]>([]);
-
-    // Whether a run currently owns the note input — synchronous, for the router.
-    const active = () => activeRef.current;
 
     // Stop a run early — the timers and the cursor wind down; no result is scored.
     //
@@ -207,7 +204,6 @@ export function useKeepUp({
         chain.clear();
         activeRef.current = false;
         stateRef.current = startKeepUp();
-        setRunning(false);
         setExpected([]);
         setStepMs(null);
         getOsmd()?.cursor?.hide();
@@ -252,7 +248,6 @@ export function useKeepUp({
         notesRef.current = [];
         setResult(null);
         setProgress({ inTime: 0, done: 0 });
-        setRunning(true);
 
         // A closed beat's verdict is final: the notes paint green or red to trail the
         // run. Reached either when its late window passes or, on a beat shorter than the
@@ -341,7 +336,6 @@ export function useKeepUp({
 
         const finish = () => {
             activeRef.current = false;
-            setRunning(false);
             setStepMs(null);
             setExpected([]);
             cursor.hide();
@@ -423,8 +417,7 @@ export function useKeepUp({
 
     // Stable entry points over the closures above, which read the live props: a consumer
     // memoised on this hook's result must be able to hold.
-    const api = useLatest({ active, start, stop, clearResult, registerNote });
-    const activeNow = useCallback(() => api.current.active(), []);
+    const api = useLatest({ start, stop, clearResult, registerNote });
     const startRun = useCallback(
         (options: Parameters<typeof start>[0]) => api.current.start(options),
         [],
@@ -444,11 +437,9 @@ export function useKeepUp({
     }, []);
     return useMemo(
         () => ({
-            running,
             progress,
             result,
             expected,
-            active: activeNow,
             start: startRun,
             stop: stopNow,
             clearResult: clearResultNow,
@@ -457,11 +448,9 @@ export function useKeepUp({
             stepMs,
         }),
         [
-            running,
             progress,
             result,
             expected,
-            activeNow,
             startRun,
             stopNow,
             clearResultNow,

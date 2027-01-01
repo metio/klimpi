@@ -116,6 +116,25 @@ const finishSelfPacedRun = async () => {
     await screen.findAllByText("Accuracy", undefined, { timeout: 30000 });
 };
 
+// Whether a transport button reads as running.
+const pressedState = (name: string) =>
+    screen.getByRole("button", { name }).getAttribute("aria-pressed");
+
+// A tap on the score over a late bar, and the cursor as the tap left it.
+const tapLateBar = () => {
+    const score = screen.getByRole("img", { name: "T" });
+    const rect = score.querySelector("svg")!.getBoundingClientRect();
+    const at = { clientX: rect.left + rect.width * 0.8, clientY: rect.top + rect.height * 0.5 };
+    fireEvent.pointerDown(score, at);
+    fireEvent.click(score, at);
+};
+const cursorStyle = () => {
+    const cursor = document.querySelector('img[id^="cursorImg"]');
+    return cursor instanceof HTMLImageElement
+        ? { left: cursor.style.left, shown: cursor.style.display !== "none" }
+        : { left: "", shown: false };
+};
+
 // Long enough for the renders and effects a press sets off to have run.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
 
@@ -713,6 +732,66 @@ describe("ScoreViewer", () => {
         // already have called onRunComplete a second time.
         await screen.findAllByText("Accuracy", undefined, { timeout: 30000 });
         expect(onRunComplete).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the play-along's cursor alone when the score is tapped", async () => {
+        vi.spyOn(Element.prototype, "requestFullscreen").mockResolvedValue(undefined);
+        const phrase = generateDrill(
+            { ...DEFAULT_DRILL, bars: 3, beatsPerBar: 4, low: 72, high: 79 },
+            () => 0.5,
+        );
+        mount(phrase, { beatsPerBar: 4, initialTempo: 40 });
+        await awaitReady();
+        reveal(m.run_group_practice_title);
+        choose(m.run_pace_label, m.keep_up_toggle);
+        fireEvent.click(await awaitReady());
+        await settle();
+        // Counting in: the cursor waits on the first note.
+        const before = cursorStyle();
+        expect(before.shown).toBe(true);
+
+        tapLateBar();
+
+        expect(cursorStyle()).toEqual(before);
+    });
+
+    it("gives the surface up when Listen plays to the end", async () => {
+        mount(fourCs(), { beatsPerBar: 4 });
+        await enterAndListen();
+        await waitFor(() => expect(pressedState("Listen")).toBe("true"));
+
+        await waitFor(() => expect(pressedState("Listen")).toBe("false"), { timeout: 15000 });
+        expect(pressedState("Practice")).toBe("false");
+
+        fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+        await waitFor(() => expect(pressedState("Practice")).toBe("true"));
+    });
+
+    it("stops the replay of a take that is deleted", async () => {
+        vi.spyOn(Element.prototype, "requestFullscreen").mockResolvedValue(undefined);
+        mount(fourCs(), { beatsPerBar: 4 });
+        fireEvent.click(await awaitReady());
+        const key = await screen.findByLabelText("C 5");
+        // Spread out, so the replay is still going when its take is deleted.
+        for (let i = 0; i < 4; i++) {
+            fireEvent.pointerDown(key);
+            fireEvent.pointerUp(key);
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        await screen.findByText("Run saved", undefined, { timeout: 30000 });
+        fireEvent.click(screen.getByRole("button", { name: "Runs" }));
+        fireEvent.click(screen.getByRole("button", { name: m.takes_replay() }));
+        await waitFor(() => expect(pressedState("Listen")).toBe("true"));
+
+        fireEvent.click(screen.getByRole("button", { name: "Runs" }));
+        fireEvent.click(screen.getByRole("button", { name: m.takes_delete() }));
+        // Read at once, well before the take could have played out.
+        expect(screen.queryByRole("button", { name: m.takes_replay() })).toBeNull();
+        expect(
+            screen
+                .getByRole("button", { name: "Listen", hidden: true })
+                .getAttribute("aria-pressed"),
+        ).toBe("false");
     });
 
     it("keeps a finished run as a take without a separate save press", async () => {
@@ -1658,8 +1737,6 @@ describe("ScoreViewer", () => {
             fireEvent.click(await awaitReady());
             await screen.findByText(/Reading it through/);
         };
-        const pressedState = (name: string) =>
-            screen.getByRole("button", { name }).getAttribute("aria-pressed");
         // Longer than the study, so a run still on its way would have begun.
         const outlastStudy = () => new Promise((resolve) => setTimeout(resolve, 5500));
 
@@ -1683,6 +1760,47 @@ describe("ScoreViewer", () => {
 
             expect(pressedState("Practice")).toBe("false");
             expect(screen.queryByRole("button", { name: "Restart" })).toBeNull();
+        });
+
+        it("starts no run when a stopped study is followed by Listen", async () => {
+            await startStudy();
+            fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+            await waitFor(() => expect(pressedState("Practice")).toBe("false"));
+
+            fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+            await outlastStudy();
+
+            expect(screen.queryByText(/Reading it through/)).toBeNull();
+            expect(pressedState("Practice")).toBe("false");
+        });
+
+        it("studies, then runs, when Practice takes over from Listen", async () => {
+            await startStudy();
+            fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+            await waitFor(() => expect(pressedState("Listen")).toBe("true"));
+
+            fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+            expect(await screen.findByText(/Reading it through/)).toBeTruthy();
+            expect(pressedState("Listen")).toBe("false");
+
+            await waitFor(() => expect(screen.queryByText(/Reading it through/)).toBeNull(), {
+                timeout: 15000,
+            });
+            await waitFor(() =>
+                expect(screen.queryByRole("button", { name: "Restart" })).not.toBeNull(),
+            );
+            expect(pressedState("Practice")).toBe("true");
+            expect(pressedState("Listen")).toBe("false");
+        });
+
+        it("leaves the cursor alone when the score is tapped during the study", async () => {
+            await startStudy();
+            await settle();
+            expect(cursorStyle().shown).toBe(false);
+
+            tapLateBar();
+
+            expect(cursorStyle().shown).toBe(false);
         });
     });
 

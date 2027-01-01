@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: The Klimpi Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { isPlayback } from "../../../core/surfaceOwner";
 import { m } from "../../paraglide/messages.js";
 import { FullScreen, Show } from "./conditional";
 import { KeepUpResultCard } from "./keepUpResultCard";
@@ -33,13 +34,13 @@ export function PlaySurface() {
         deleteTake,
         ghostRace,
         keepUp,
-        listenPlayback,
         loop,
-        matcher,
+        owner,
         replayTake,
         runResult,
         runTempoScale,
         saveCurrentTake,
+        stop,
         takes,
     } = usePlayRun();
 
@@ -61,14 +62,14 @@ export function PlaySurface() {
                         title={title}
                         credit={credit}
                         license={license}
-                        activeReplayId={listenPlayback.activeReplayId}
-                        playing={listenPlayback.playing}
+                        activeReplayId={owner.kind === "replaying" ? owner.takeId : null}
+                        playing={isPlayback(owner)}
                         original={{ xml, hand: activeHand }}
                         onReplay={(take) => {
                             showScore();
                             replayTake(take);
                         }}
-                        onStop={listenPlayback.stop}
+                        onStop={stop}
                         onDelete={deleteTake}
                     />
                 </section>
@@ -88,16 +89,20 @@ export function PlaySurface() {
                 {/* When the loop is on, its range and narrowing controls sit right by the
             score — the drawer's backdrop covers the score, so narrowing happens here,
             drawer closed. Hidden during a run, when the score isn't yours to click. */}
-                {ready && measureCount > 1 && loop.on && !matcher.practicing && !keepUp.running && (
-                    <LoopRangeBar
-                        measureCount={measureCount}
-                        from={loop.from}
-                        to={loop.to}
-                        setFrom={loop.setFrom}
-                        setTo={loop.setTo}
-                        onWholeSong={loop.wholeSong}
-                    />
-                )}
+                {ready &&
+                    measureCount > 1 &&
+                    loop.on &&
+                    owner.kind !== "practising" &&
+                    owner.kind !== "keepingUp" && (
+                        <LoopRangeBar
+                            measureCount={measureCount}
+                            from={loop.from}
+                            to={loop.to}
+                            setFrom={loop.setFrom}
+                            setTo={loop.setTo}
+                            onWholeSong={loop.wholeSong}
+                        />
+                    )}
                 <ScoreCanvas />
 
                 {/* Before the set-up cards, because it is the thing to do before playing

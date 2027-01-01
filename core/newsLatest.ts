@@ -14,7 +14,7 @@ export const LATEST_RELEASES: Release[] = [
         label: null,
         entries: [
             {
-                body: "**Listen takes over from a sight-read's study time.** Pressing Listen while the\ncountdown ran played the piece with the countdown still up, and a run could begin by\nitself after you stopped listening. Now the countdown goes when Listen starts, and\nthe next run waits until you press Practice.",
+                body: "**Listen takes over from a sight-read's study time.** Pressing Listen while the\ncountdown ran played the piece with the countdown still up, and a run could begin by\nitself after you stopped listening. Now the countdown goes when Listen starts, and\nthe next run waits until you press Practice. A tap on the score also leaves your\nplace alone while you study it, and while a keep-up run is going.",
                 twip: true,
             },
         ],

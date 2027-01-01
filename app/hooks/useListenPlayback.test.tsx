@@ -159,7 +159,6 @@ function mount(osmd: OpenSheetMusicDisplay | null, marks: ScoreMarks = NO_SCORE_
             onPosition,
             marks,
             markPainted: () => {},
-            isPracticing: () => false,
             // On the grid: the touch is the subject of its own test.
             shaped: () => false,
         }),
@@ -777,7 +776,6 @@ describe("useListenPlayback", () => {
                 onLap,
                 centerCursor: () => {},
                 markPainted: () => {},
-                isPracticing: () => false,
                 echoNote: (note, velocity, durationMs) => {
                     echoed.push([note, velocity, durationMs]);
                 },
@@ -797,9 +795,8 @@ describe("useListenPlayback", () => {
         const osmd = fakeOsmd(2);
         const { result } = mount(osmd);
 
-        act(() => result.current.start(0));
+        act(() => expect(result.current.start(0)).toBe(true));
 
-        expect(result.current.playing).toBe(true);
         expect(playNote).toHaveBeenCalledTimes(1);
     });
 
@@ -856,7 +853,6 @@ function heard(osmd: OpenSheetMusicDisplay, marks: ScoreMarks = NO_SCORE_MARKS) 
             centerCursor: () => {},
             marks,
             markPainted: () => {},
-            isPracticing: () => false,
             // On the grid: the touch is the subject of its own test.
             shaped: () => false,
         }),
@@ -891,7 +887,6 @@ describe("the human touch", () => {
                 onLap,
                 centerCursor: () => {},
                 markPainted: () => {},
-                isPracticing: () => false,
             }),
         );
         act(() => result.current.start(0));
@@ -1005,7 +1000,6 @@ describe("Listen over a written repeat", () => {
                 onRewind,
                 centerCursor: () => {},
                 markPainted: () => {},
-                isPracticing: () => false,
             }),
         );
         act(() => result.current.start(0));
@@ -1037,7 +1031,6 @@ describe("Listen over a written repeat", () => {
                 onRewind,
                 centerCursor: () => {},
                 markPainted: () => {},
-                isPracticing: () => false,
             }),
         );
         act(() => result.current.start(0));
@@ -1067,7 +1060,6 @@ describe("Listen over a written repeat", () => {
                 onLap,
                 centerCursor: () => {},
                 markPainted: () => {},
-                isPracticing: () => false,
             }),
         );
         act(() => result.current.start(0));
@@ -1093,7 +1085,6 @@ describe("Listen over a written repeat", () => {
                 onRewind,
                 centerCursor: () => {},
                 markPainted: () => {},
-                isPracticing: () => false,
             }),
         );
         act(() => result.current.start(0));
@@ -1113,7 +1104,6 @@ describe("Listen over a written repeat", () => {
             centerCursor: () => {},
             marks: NO_SCORE_MARKS,
             markPainted: () => {},
-            isPracticing: () => false,
         };
         const { result, rerender } = renderHook(() => useListenPlayback(options));
         const before = result.current;

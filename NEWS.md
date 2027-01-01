@@ -13,7 +13,8 @@ it's ready. This is what's changed, newest first, in plain terms.
 **Listen takes over from a sight-read's study time.** Pressing Listen while the
 countdown ran played the piece with the countdown still up, and a run could begin by
 itself after you stopped listening. Now the countdown goes when Listen starts, and
-the next run waits until you press Practice.
+the next run waits until you press Practice. A tap on the score also leaves your
+place alone while you study it, and while a keep-up run is going.
 
 ## 29 December 2026
 
