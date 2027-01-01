@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { gatesInWorkflow, HEAVY, stranded } from "./ciGates.mjs";
+import { gatesInWorkflow, HEAVY, rawBrowserInstalls, stranded } from "./ciGates.mjs";
 
 it("leaves no gate of the workflow behind a skipped one it may depend on", () => {
     const { jobs, wrappers } = gatesInWorkflow();
@@ -36,5 +36,58 @@ it("tells a size run with no build which command makes one", () => {
         expect(run.stderr).toContain("build/client/assets is missing — run ci-build first");
     } finally {
         rmSync(empty, { recursive: true, force: true });
+    }
+});
+
+const RAW_INSTALL = "npx playwright install --with-deps chromium firefox";
+
+it.each([
+    ["a step of one line", `      - run: ${RAW_INSTALL}`, 1],
+    ["a line of a block", `      - run: |\n          npm ci\n          ${RAW_INSTALL}`, 3],
+    [
+        "a command split by a backslash",
+        "      - run: |\n          npx playwright \\\n            install --with-deps",
+        2,
+    ],
+    ["the system packages alone", "      - run: npx playwright install-deps chromium", 1],
+    ["a pinned version", "      - run: npx playwright@1.65.1 install chromium", 1],
+])("finds a raw browser install in %s", (_, text, line) => {
+    expect(rawBrowserInstalls(text).map((one) => one.line)).toEqual([line]);
+});
+
+it("reads no browser install in a comment or in the script that replaces it", () => {
+    const text = [
+        `      # ${RAW_INSTALL}`,
+        `      - run: npm ci # not ${RAW_INSTALL}`,
+        "      - run: node dev/install-browsers.mjs chromium",
+    ].join("\n");
+    expect(rawBrowserInstalls(text)).toEqual([]);
+});
+
+it("finds no raw browser install in the repository's workflows", () => {
+    const directory = ".github/workflows";
+    const files = readdirSync(directory).filter((name) => /\.ya?ml$/.test(name));
+    expect(files).toContain("verify.yml");
+    const found = files.flatMap((name) =>
+        rawBrowserInstalls(readFileSync(join(directory, name), "utf8")).map(
+            ({ line }) => `${name}:${line}`,
+        ),
+    );
+    expect(found).toEqual([]);
+});
+
+it("takes the install script for setup and the raw install for a raw command", () => {
+    const directory = mkdtempSync(join(tmpdir(), "klimpi-workflow-"));
+    try {
+        const path = join(directory, "verify.yml");
+        const job = (name: string, command: string) =>
+            `  ${name}:\n    steps:\n      - run: ${command}\n`;
+        writeFileSync(
+            path,
+            `jobs:\n${job("good", "node dev/install-browsers.mjs")}${job("bad", RAW_INSTALL)}`,
+        );
+        expect(gatesInWorkflow(path).raw).toEqual([{ job: "bad", command: RAW_INSTALL }]);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
     }
 });

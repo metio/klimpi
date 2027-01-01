@@ -10,10 +10,37 @@
 
 import { readFileSync } from "node:fs";
 
-const BROWSER_INSTALL = "npx playwright install --with-deps chromium firefox";
+// The one way a workflow installs browsers; a step may name the browsers it needs after it.
+export const BROWSER_INSTALL = "node dev/install-browsers.mjs";
 
 // Steps that set a job up rather than gate it.
 export const SETUP_COMMANDS = new Set(["npm ci", BROWSER_INSTALL]);
+
+// The lines of a workflow that install browsers or their system packages through Playwright
+// itself, which has no limit and no second mirror. Every line counts, so one inside a
+// `run: |` block is found too; a command split by backslashes is one line, named by the
+// number of its first.
+export function rawBrowserInstalls(text) {
+    const found = [];
+    let command = "";
+    let start = 0;
+    for (const [index, line] of text.split("\n").entries()) {
+        if (command === "") {
+            start = index + 1;
+        }
+        const code = line.replace(/(^|\s)#.*$/, "").trim();
+        if (code.endsWith("\\")) {
+            command += `${code.slice(0, -1).trim()} `;
+            continue;
+        }
+        command += code;
+        if (/\bplaywright(@\S+)?\s+install(-deps)?(?![\w-])/.test(command)) {
+            found.push({ line: start, command });
+        }
+        command = "";
+    }
+    return found;
+}
 
 // Every ci-* wrapper named by a step, the same wrappers job by job in workflow order, and
 // every raw command that should have been one.

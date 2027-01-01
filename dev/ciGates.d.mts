@@ -6,6 +6,7 @@
 
 export type JobGates = { job: string; wrappers: string[] };
 
+export const BROWSER_INSTALL: string;
 export const SETUP_COMMANDS: Set<string>;
 export const HEAVY: Set<string>;
 export function gatesInWorkflow(path?: string): {
@@ -13,6 +14,7 @@ export function gatesInWorkflow(path?: string): {
     raw: { job: string; command: string }[];
     jobs: JobGates[];
 };
+export function rawBrowserInstalls(text: string): { line: number; command: string }[];
 export function stranded(
     jobs: JobGates[],
     heavy: Set<string>,

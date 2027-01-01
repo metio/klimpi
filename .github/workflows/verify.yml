@@ -37,7 +37,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       # Coverage runs the node and browser projects with instrumentation, so the node
       # tests need no run of their own: a failing one fails coverage.
       - run: ci-coverage
@@ -53,7 +53,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       - run: ci-test-browser
   storybook:
     name: storybook
@@ -67,7 +67,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       - run: ci-stories
   lint:
     name: lint
@@ -107,7 +107,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       - run: ci-a11y-light
   accessibility-dark:
     name: accessibility-dark
@@ -121,7 +121,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       - run: ci-a11y-dark
   lighthouse:
     name: lighthouse
@@ -324,7 +324,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       # Every page must fit the phone it is read on, in the language that stresses a
       # narrow layout hardest rather than in English. One word that cannot be broken
       # drags the whole document sideways on every page at once, and the translations
@@ -347,7 +347,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       # Every page ships as one static document that answers every query string, so a
       # page choosing what to show from the address as it hydrates disagrees with the
       # markup it was sent, and React discards that markup and renders again. Nothing

@@ -55,7 +55,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       - name: Build (English prerender, all languages at runtime)
         # Set KLIMPI_LOCALES to a comma list to prerender more languages.
         run: npm run build:locales

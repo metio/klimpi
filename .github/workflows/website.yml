@@ -79,7 +79,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       - name: Build root
         # Supplies "/" (a runtime language-detect redirect, so it can't be pinned
         # to one locale) and the SPA fallback, plus the public assets and the
@@ -115,7 +115,7 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
+      - run: node dev/install-browsers.mjs
       - name: Build ${{ matrix.locale }}
         # Tree-shaken to this one language; prerenders only its /<locale>/ pages.
         run: npm run build:client
