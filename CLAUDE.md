@@ -45,6 +45,16 @@ shared lint commands (`ci-reuse`, `ci-typos`, `ci-yaml`, `ci-actionlint`,
 the `@lint` group of metio/toolchains, and `.breto.edn` only defines the gates that
 are Klimpi's own.
 
+**A workflow installs browsers with `node dev/install-browsers.mjs`**, never with
+`playwright install --with-deps`, and `ci:parity` rejects the raw command in every
+workflow. The runner's Ubuntu mirror sometimes trickles, which apt never counts as a
+failure, so the raw command waits until the job's timeout cancels it. The script gives each
+download a limit, goes on from the image's next mirror, and never interrupts dpkg. Name the
+browsers after it when a job needs other ones than chromium and firefox. It changes the
+system it runs on, so it is setup and no gate; the local command is `browsers`, which
+installs no system packages. `browser-install.yml` checks it against mirrors that stall on
+purpose whenever the script changes.
+
 ## The gate
 
 **`npm run ci:local` runs every gate this workflow runs**,
@@ -188,7 +198,8 @@ npm run people:dupes  # the report: composer pages that might be one person
 npm run people:dupes -- --check  # the gate (blocking) — every candidate pair needs a
                       # ruling in dev/catalog-people-distinct.json, or an alias in
                       # core/person.ts if they really are one person
-npm run ci:parity     # every CI gate job maps to a ci-* command (blocking)
+npm run ci:parity     # every CI gate job maps to a ci-* command, and no workflow
+                      # installs browsers with the raw playwright command (blocking)
 npm run knip          # dead code (blocking)
 npm run lint          # biome lint + format; a WARNING fails it too
                       # (--error-on-warnings), so dead code cannot accumulate
