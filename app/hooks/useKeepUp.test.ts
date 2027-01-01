@@ -197,6 +197,54 @@ describe("collectKeepUpSteps", () => {
 });
 
 describe("useKeepUp", () => {
+    describe("reporting its end", () => {
+        const mount = (osmd: OpenSheetMusicDisplay | null, onFinish = vi.fn()) =>
+            renderHook(() =>
+                useKeepUp({
+                    getOsmd: () => osmd,
+                    synth: { playNote: () => {}, silenceStrikes: () => {} },
+                    tempo: () => 240,
+                    beatsPerBar: 1,
+                    centerCursor: () => {},
+                    markPainted: () => {},
+                    onFinish,
+                }),
+            );
+        const HOW = { hand: "both", guideNotes: false, accompany: false } as const;
+
+        it("says once that the run reached its end, before the full screen closes", () => {
+            const onEnd = vi.fn();
+            const onFinish = vi.fn();
+            const { result } = mount(fakeOsmd([[{ midi: 60, staff: 0 }]]), onFinish);
+            act(() => void result.current.start({ ...HOW, onEnd }));
+            expect(onEnd).not.toHaveBeenCalled();
+            act(() => void vi.advanceTimersByTime(5_000));
+            expect(onEnd).toHaveBeenCalledTimes(1);
+            expect(onEnd.mock.invocationCallOrder[0]!).toBeLessThan(
+                onFinish.mock.invocationCallOrder[0]!,
+            );
+        });
+
+        it("says nothing when it is stopped", () => {
+            const onEnd = vi.fn();
+            const { result } = mount(fakeOsmd([[{ midi: 60, staff: 0 }]]));
+            act(() => void result.current.start({ ...HOW, onEnd }));
+            act(() => result.current.stop());
+            act(() => void vi.advanceTimersByTime(5_000));
+            expect(onEnd).not.toHaveBeenCalled();
+        });
+
+        it("answers whether it started", () => {
+            expect(mount(null).result.current.start(HOW)).toBe(false);
+            const { result } = mount(fakeOsmd([[{ midi: 60, staff: 0 }]]));
+            act(() => {
+                expect(result.current.start(HOW)).toBe(true);
+                expect(result.current.start(HOW)).toBe(false);
+            });
+            act(() => result.current.stop());
+        });
+    });
+
     it("signals markPainted when a run paints a step, so the next run wipes the trail", () => {
         // A keep-up run paints its window and leaves a green/red hit-miss trail but never
         // restores it; only the markPainted signal lets the surface re-render the trail

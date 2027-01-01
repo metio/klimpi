@@ -567,9 +567,9 @@ describe("useListenPlayback", () => {
     it("walks the score, sounding each entry at the tempo, and stops at the end", () => {
         const osmd = fakeOsmd(2);
         const { result } = mount(osmd);
+        const onEnd = vi.fn();
 
-        act(() => result.current.start(0));
-        expect(result.current.playing).toBe(true);
+        act(() => void result.current.start(0, -1, onEnd));
         // The first entry sounds immediately, sustained per the 120 BPM tempo, at the
         // default velocity since the score marks no dynamic.
         // 0.5 s written, less the small lift an unmarked note is played with.
@@ -584,8 +584,9 @@ describe("useListenPlayback", () => {
         // Each quarter at 120 BPM is 500ms; after both entries the walk ends.
         act(() => void vi.advanceTimersByTime(500));
         expect(playNote).toHaveBeenCalledTimes(2);
+        expect(onEnd).not.toHaveBeenCalled();
         act(() => void vi.advanceTimersByTime(500));
-        expect(result.current.playing).toBe(false);
+        expect(onEnd).toHaveBeenCalledTimes(1);
         expect(onLap).toHaveBeenCalledTimes(1);
         expect(osmd.cursor.hide).toHaveBeenCalled();
     });
@@ -632,16 +633,17 @@ describe("useListenPlayback", () => {
         const osmd = fakeOsmd(1);
         loopState = { on: true, from: 1, to: 1 };
         const { result } = mount(osmd);
+        const onEnd = vi.fn();
 
-        act(() => result.current.start(0));
+        act(() => void result.current.start(0, -1, onEnd));
         // Reaching the end while looping counts a lap and keeps playing.
         act(() => void vi.advanceTimersByTime(500));
         expect(onLap).toHaveBeenCalled();
-        expect(result.current.playing).toBe(true);
+        expect(onEnd).not.toHaveBeenCalled();
         act(() => result.current.stop());
     });
 
-    it("replays a take on its own recorded clock and marks it active", () => {
+    it("replays a take on its own recorded clock", () => {
         const osmd = fakeOsmd(10);
         const { result } = mount(osmd);
         const take: Take = {
@@ -660,8 +662,8 @@ describe("useListenPlayback", () => {
             },
         };
 
-        act(() => result.current.replay(take));
-        expect(result.current.activeReplayId).toBe("t1");
+        const onEnd = vi.fn();
+        act(() => void result.current.replay(take, onEnd));
         expect(playNote).toHaveBeenCalledWith(60, {
             velocity: 80,
             duration: 0.4,
@@ -675,9 +677,9 @@ describe("useListenPlayback", () => {
             duration: 0.4,
             owner: expect.any(Symbol),
         });
+        expect(onEnd).not.toHaveBeenCalled();
         act(() => void vi.advanceTimersByTime(500));
-        expect(result.current.playing).toBe(false);
-        expect(result.current.activeReplayId).toBeNull();
+        expect(onEnd).toHaveBeenCalledTimes(1);
     });
 
     it("brings the tune out of the chord under it", () => {
@@ -757,8 +759,7 @@ describe("useListenPlayback", () => {
 
     it("does nothing without a rendered score", () => {
         const { result } = mount(null);
-        act(() => result.current.start(0));
-        expect(result.current.playing).toBe(false);
+        act(() => expect(result.current.start(0)).toBe(false));
         expect(playNote).not.toHaveBeenCalled();
     });
 
@@ -1121,6 +1122,68 @@ describe("Listen over a written repeat", () => {
     });
 });
 
+describe("reporting its end", () => {
+    const SHORT: Take = {
+        id: "short",
+        composition: {
+            tempo: 120,
+            beatsPerBar: 4,
+            notes: [{ pitch: 60, startMs: 0, durationMs: 400, velocity: 80 }],
+        },
+    } as unknown as Take;
+
+    it("says once that Listen played to the end, before the tempo ramps", () => {
+        const onEnd = vi.fn();
+        const { result } = mount(fakeOsmd(2));
+        act(() => void result.current.start(0, -1, onEnd));
+        expect(onEnd).not.toHaveBeenCalled();
+        act(() => void vi.advanceTimersByTime(5_000));
+        expect(onEnd).toHaveBeenCalledTimes(1);
+        expect(onEnd.mock.invocationCallOrder[0]!).toBeLessThan(onLap.mock.invocationCallOrder[0]!);
+    });
+
+    it("says once that a take played out", () => {
+        const onEnd = vi.fn();
+        const { result } = mount(fakeOsmd(4));
+        act(() => void result.current.replay(SHORT, onEnd));
+        act(() => void vi.advanceTimersByTime(5_000));
+        expect(onEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it("says that an inverted loop range ended the playback", () => {
+        const onEnd = vi.fn();
+        loopState = { on: true, from: 1, to: 0 };
+        const { result } = mount(fakeOsmd(2));
+        act(() => void result.current.start(0, -1, onEnd));
+        act(() => void vi.advanceTimersByTime(5_000));
+        expect(onEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing when it is stopped", () => {
+        const onEnd = vi.fn();
+        const { result } = mount(fakeOsmd(4));
+        act(() => void result.current.start(0, -1, onEnd));
+        act(() => result.current.stop());
+        act(() => void result.current.replay(SHORT, onEnd));
+        act(() => result.current.stop());
+        act(() => void vi.advanceTimersByTime(5_000));
+        expect(onEnd).not.toHaveBeenCalled();
+    });
+
+    it("answers whether it started", () => {
+        const unrendered = mount(null);
+        expect(unrendered.result.current.start(0)).toBe(false);
+        expect(unrendered.result.current.replay(SHORT)).toBe(false);
+        const { result } = mount(fakeOsmd(4));
+        act(() => {
+            expect(result.current.start(0)).toBe(true);
+            expect(result.current.start(0)).toBe(false);
+            expect(result.current.replay(SHORT)).toBe(true);
+        });
+        act(() => result.current.stop());
+    });
+});
+
 describe("stopping", () => {
     const REPLAYED: Take = {
         id: "take",
@@ -1154,9 +1217,10 @@ describe("stopping", () => {
         // The end of the piece is not a request for silence: the final chord rings for the
         // length the score gives it.
         const { result } = mount(fakeOsmd(2));
-        act(() => result.current.start(0));
+        const onEnd = vi.fn();
+        act(() => void result.current.start(0, -1, onEnd));
         act(() => void vi.advanceTimersByTime(5_000));
-        expect(result.current.playing).toBe(false);
+        expect(onEnd).toHaveBeenCalledTimes(1);
         expect(onLap).toHaveBeenCalled();
         expect(silenceStrikes).not.toHaveBeenCalled();
     });
@@ -1171,9 +1235,10 @@ describe("stopping", () => {
 
     it("lets a replayed take's last note ring when the take plays out", () => {
         const { result } = mount(fakeOsmd(4));
-        act(() => result.current.replay(REPLAYED));
+        const onEnd = vi.fn();
+        act(() => void result.current.replay(REPLAYED, onEnd));
         act(() => void vi.advanceTimersByTime(5_000));
-        expect(result.current.playing).toBe(false);
+        expect(onEnd).toHaveBeenCalledTimes(1);
         expect(silenceStrikes).not.toHaveBeenCalled();
     });
 

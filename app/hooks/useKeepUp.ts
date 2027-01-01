@@ -216,19 +216,24 @@ export function useKeepUp({
     // The finished run's result is shown until the next run clears it.
     const clearResult = () => setResult(null);
 
+    // Start the count-in. Returns whether a run started.
     const start = ({
         hand,
         guideNotes,
         accompany,
+        onEnd = () => {},
     }: {
         hand: Hand;
         guideNotes: boolean;
         // Sound the other hand as you play yours — a duet. Only meaningful hands-separate.
         accompany: boolean;
-    }) => {
+        // The run reached its end by itself; a stop never says so. Told before onFinish,
+        // so the surface is free by the time its full screen closes.
+        onEnd?: () => void;
+    }): boolean => {
         const osmd = getOsmd();
         if (!osmd || activeRef.current) {
-            return;
+            return false;
         }
         const cursor: Cursor = osmd.cursor;
         // Lift the whole play-along timeline up front; the clock reads its beats
@@ -342,6 +347,7 @@ export function useKeepUp({
             cursor.hide();
             setResult(scoreKeepUp(stateRef.current.hits));
             stateRef.current = startKeepUp();
+            onEnd();
             onFinish();
         };
 
@@ -396,6 +402,7 @@ export function useKeepUp({
         // A one-bar count-in on the metronome (already ticking) before the first note.
         const beatMs = 60000 / tempo();
         chain.push(tick, beatMs * beatsPerBar);
+        return true;
     };
 
     // A struck pitch that the open step expects counts toward catching it; once all

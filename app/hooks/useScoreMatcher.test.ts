@@ -170,19 +170,30 @@ describe("collectSteps", () => {
 describe("useScoreMatcher", () => {
     it("matches a single-note line to completion", () => {
         const { result } = render([[60], [62]]);
-        act(() => result.current.start());
-        expect(result.current.practicing).toBe(true);
+        const onEnd = vi.fn();
+        act(() => expect(result.current.start(0, null, null, onEnd)).toBe(true));
         expect(result.current.total).toBe(2);
         expect(result.current.expected).toEqual([60]);
 
         act(() => result.current.registerNote(60));
         expect(result.current.done).toBe(1);
         expect(result.current.expected).toEqual([62]);
+        expect(onEnd).not.toHaveBeenCalled();
 
         act(() => result.current.registerNote(62));
         expect(result.current.complete).toBe(true);
         expect(result.current.done).toBe(2);
-        expect(result.current.practicing).toBe(false);
+        expect(onEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing of an end when the run is stopped", () => {
+        const { result } = render([[60]]);
+        const onEnd = vi.fn();
+        act(() => void result.current.start(0, null, null, onEnd));
+        act(() => result.current.stop());
+        act(() => result.current.registerNote(60));
+        expect(onEnd).not.toHaveBeenCalled();
+        expect(result.current.complete).toBe(false);
     });
 
     it("requires every pitch of a chord and ignores a duplicate press", () => {
@@ -237,8 +248,7 @@ describe("useScoreMatcher", () => {
 
     it("does not enter practicing for an all-rests score", () => {
         const { result, shown } = render([[], []]);
-        act(() => result.current.start());
-        expect(result.current.practicing).toBe(false);
+        act(() => expect(result.current.start()).toBe(false));
         expect(result.current.complete).toBe(false);
         expect(result.current.total).toBe(0);
         expect(shown()).toBe(false);
@@ -340,11 +350,9 @@ describe("useScoreMatcher", () => {
         expect(result.current.complete).toBe(false);
         expect(result.current.done).toBe(2);
         expect(result.current.total).toBe(2);
-        expect(result.current.practicing).toBe(false);
 
         // And the next run starts as any other does.
-        act(() => result.current.start());
-        expect(result.current.practicing).toBe(true);
+        act(() => expect(result.current.start()).toBe(true));
         expect(result.current.done).toBe(0);
         expect(result.current.expected).toEqual([60]);
     });
@@ -361,8 +369,7 @@ describe("useScoreMatcher", () => {
     it("resumes from a given onset, grading only the positions from there on", () => {
         // The fake cursor puts position i at whole time i * 0.25, so 0.5 is the third.
         const { result } = render([[60], [62], [64], [65]]);
-        act(() => result.current.start(0.5));
-        expect(result.current.practicing).toBe(true);
+        act(() => expect(result.current.start(0.5)).toBe(true));
         expect(result.current.total).toBe(2);
         expect(result.current.expected).toEqual([64]);
 
@@ -374,8 +381,7 @@ describe("useScoreMatcher", () => {
 
     it("does not practice when the resume point is past the last note", () => {
         const { result, shown } = render([[60], [62]]);
-        act(() => result.current.start(99));
-        expect(result.current.practicing).toBe(false);
+        act(() => expect(result.current.start(99)).toBe(false));
         expect(result.current.total).toBe(0);
         expect(shown()).toBe(false);
     });
@@ -383,7 +389,8 @@ describe("useScoreMatcher", () => {
     it("laps a section loop instead of completing the run", () => {
         // Two 4/4 bars of quarter notes; the loop confines the run to bar 1.
         const { result } = render([[60], [62], [64], [65], [67], [69], [71], [72]]);
-        act(() => result.current.start(0, { from: 1, to: 1 }));
+        const onEnd = vi.fn();
+        act(() => void result.current.start(0, { from: 1, to: 1 }, null, onEnd));
         expect(result.current.total).toBe(4);
         for (const note of [60, 62, 64, 65]) {
             act(() => result.current.registerNote(note));
@@ -391,7 +398,7 @@ describe("useScoreMatcher", () => {
         // Clearing the range's last position rewinds to its first for another pass:
         // the drill never completes, and the per-lap progress starts over.
         expect(result.current.complete).toBe(false);
-        expect(result.current.practicing).toBe(true);
+        expect(onEnd).not.toHaveBeenCalled();
         expect(result.current.done).toBe(0);
         expect(result.current.expected).toEqual([60]);
         act(() => result.current.registerNote(60));
@@ -736,7 +743,9 @@ describe("the lookahead a surface can ask for without a run", () => {
             [65],
             [67],
         ]);
-        expect(result.current.practicing).toBe(false);
+        // No run: a note played now is nobody's.
+        act(() => result.current.registerNote(60));
+        expect(result.current.done).toBe(0);
     });
 
     it("starts at the position asked for, so the note now sounding leads", () => {

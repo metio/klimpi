@@ -69,8 +69,8 @@ describe("useSightRead", () => {
         await act(async () => {
             read()
                 .study()
-                .then(() => {
-                    resolved = true;
+                .then((ranOut) => {
+                    resolved = ranOut;
                 });
         });
 
@@ -88,8 +88,8 @@ describe("useSightRead", () => {
         await act(async () => {
             read()
                 .study()
-                .then(() => {
-                    started = true;
+                .then((ranOut) => {
+                    started = ranOut;
                 });
         });
         expect(read().countdown).toBe(5);
@@ -108,19 +108,17 @@ describe("useSightRead", () => {
     it("never starts the run a cancelled countdown belonged to", async () => {
         const { read, scheduler } = mount();
         act(() => read().setOn(true));
-        let started = false;
+        const answers: boolean[] = [];
 
         await act(async () => {
             read()
                 .study()
-                .then(() => {
-                    started = true;
-                });
+                .then((ranOut) => answers.push(ranOut));
         });
         act(() => read().cancel());
 
         await advanceScheduler(scheduler, 60_000);
-        expect(started).toBe(false);
+        expect(answers).toEqual([false]);
         expect(read().countdown).toBeNull();
         expect(scheduler.pending().timers).toBe(0);
     });
@@ -129,12 +127,16 @@ describe("useSightRead", () => {
         const { read, scheduler } = mount();
         act(() => read().setOn(true));
 
+        const answers: boolean[] = [];
         await act(async () => {
-            read().study();
+            read()
+                .study()
+                .then((ranOut) => answers.push(ranOut));
         });
         expect(read().countdown).not.toBeNull();
 
-        act(() => read().setOn(false));
+        await act(async () => read().setOn(false));
+        expect(answers).toEqual([false]);
         expect(read().countdown).toBeNull();
         expect(scheduler.pending().timers).toBe(0);
     });
@@ -142,12 +144,16 @@ describe("useSightRead", () => {
     it("leaves no timer running after unmount", async () => {
         const { read, scheduler, view } = mount();
         act(() => read().setOn(true));
+        const answers: boolean[] = [];
         await act(async () => {
-            read().study();
+            read()
+                .study()
+                .then((ranOut) => answers.push(ranOut));
         });
 
-        view.unmount();
+        await act(async () => view.unmount());
 
+        expect(answers).toEqual([false]);
         expect(scheduler.pending().timers).toBe(0);
     });
 
@@ -157,10 +163,14 @@ describe("useSightRead", () => {
         // first must go when the second replaces it.
         const { read, scheduler, view } = mount();
         act(() => read().setOn(true));
+        const answers: boolean[] = [];
         await act(async () => {
-            read().study();
+            read()
+                .study()
+                .then((ranOut) => answers.push(ranOut));
             read().study();
         });
+        expect(answers).toEqual([false]);
         expect(scheduler.pending().timers).toBe(1);
 
         view.unmount();

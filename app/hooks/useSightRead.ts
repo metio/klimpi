@@ -27,11 +27,10 @@ export type SightRead = {
     setVanish: (vanish: boolean) => void;
     // Seconds left to study, or null when no countdown is running.
     countdown: number | null;
-    // Start the study countdown, resolving once it runs out. Resolves immediately
-    // when the mode is off, so a caller can await it before every run without
-    // branching. A cancelled countdown never resolves — the run it belonged to is
-    // gone, and resolving would start a run nobody asked for.
-    study: () => Promise<void>;
+    // Start the study countdown. Resolves true once it runs out, and at once when the
+    // mode is off, so a caller can await it before every run without branching. Resolves
+    // false when it is cancelled, replaced or unmounted: the run it was for is not to start.
+    study: () => Promise<boolean>;
     // Abandon a countdown in progress — leaving the mode, or stopping the run.
     cancel: () => void;
     // The aids a run reads with: the sight-reader rung while the mode is on, the
@@ -47,26 +46,25 @@ export function useSightRead(saved: AidPrefs): SightRead {
     const [studySeconds, setStudySeconds] = useState<StudySeconds>(DEFAULT_STUDY_SECONDS);
     const [vanish, setVanish] = useState(true);
     const [countdown, setCountdown] = useState<number | null>(null);
-    // The ticking handle, so a cancel can stop it, and a generation counter so a
-    // tick already in flight cannot resolve a study that no longer applies.
-    const tickRef = useRef<number | null>(null);
-    const runRef = useRef(0);
+    // The study in progress: its ticking handle, and the promise it answers.
+    const studyRef = useRef<{ tick: number; resolve: (ranOut: boolean) => void } | null>(null);
 
-    // Stop the count and take it off screen. Both the caller cancelling and the count
-    // reaching zero end the same way; a copy of this that forgot to null the handle would
-    // leave a cancelled timer looking live.
-    const stopTicking = useCallback(() => {
-        if (tickRef.current !== null) {
-            scheduler.cancel(tickRef.current);
-            tickRef.current = null;
-        }
-        setCountdown(null);
-    }, [scheduler]);
+    // End the study in progress and take the count off screen. The count reaching zero, a
+    // cancel and a newer study all end it here; only the first lets the run start.
+    const settle = useCallback(
+        (ranOut: boolean) => {
+            const study = studyRef.current;
+            studyRef.current = null;
+            if (study) {
+                scheduler.cancel(study.tick);
+                study.resolve(ranOut);
+            }
+            setCountdown(null);
+        },
+        [scheduler],
+    );
 
-    const cancel = useCallback(() => {
-        runRef.current++;
-        stopTicking();
-    }, [stopTicking]);
+    const cancel = useCallback(() => settle(false), [settle]);
 
     // Leaving the mode, or unmounting mid-countdown, must not strand a countdown on
     // screen or leave a timer running against a gone component.
@@ -79,29 +77,24 @@ export function useSightRead(saved: AidPrefs): SightRead {
 
     const study = useCallback(() => {
         if (!on || studySeconds <= 0) {
-            return Promise.resolve();
+            return Promise.resolve(true);
         }
         // A countdown already running is replaced, not joined: only the newest handle is
         // ever cancelled, so the one it replaces has to go here or it ticks on for good.
-        // Its promise is left unresolved, as a cancelled countdown's always is.
-        stopTicking();
-        const mine = ++runRef.current;
+        settle(false);
         const startedAt = scheduler.now();
         setCountdown(studySeconds);
-        return new Promise<void>((resolve) => {
-            tickRef.current = scheduler.every(TICK_MS, () => {
-                if (mine !== runRef.current) {
-                    return;
-                }
+        return new Promise<boolean>((resolve) => {
+            const tick = scheduler.every(TICK_MS, () => {
                 const left = studyRemaining(scheduler.now() - startedAt, studySeconds);
                 setCountdown(left);
                 if (left <= 0) {
-                    stopTicking();
-                    resolve();
+                    settle(true);
                 }
             });
+            studyRef.current = { tick, resolve };
         });
-    }, [on, studySeconds, scheduler, stopTicking]);
+    }, [on, studySeconds, scheduler, settle]);
 
     // The aids in force, one object for as long as the mode and the saved aids hold — a
     // fresh one per render was what kept the play session's setup context from holding.

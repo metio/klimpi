@@ -162,11 +162,12 @@ export function useListenPlayback({
     // notes under it and waiting their notated duration at the chosen tempo.
     // `at` is the cursor position to resume on, where the caller knows it: an onset
     // names two places on a repeated piece, and a stop on the second pass must not
-    // start the first again.
-    const start = (from: number, at = -1) => {
+    // start the first again. `onEnd` is told when the playback ends by itself, never when
+    // it is stopped. Returns whether it started.
+    const start = (from: number, at = -1, onEnd: () => void = () => {}): boolean => {
         const osmd = getOsmd();
         if (!osmd || activeRef.current) {
-            return;
+            return false;
         }
         activeRef.current = true;
         modeRef.current = "listen";
@@ -221,6 +222,7 @@ export function useListenPlayback({
                 // step 0 every tick, re-firing onLap and re-sounding note 0. Stop instead.
                 if ((steps[lapStart]?.measureIndex ?? 0) > range.to - 1) {
                     finish();
+                    onEnd();
                     onLap();
                     return;
                 }
@@ -229,6 +231,7 @@ export function useListenPlayback({
                 step = lapStart;
             } else if (step >= steps.length) {
                 finish();
+                onEnd();
                 onLap();
                 return;
             }
@@ -295,14 +298,16 @@ export function useListenPlayback({
             chain.push(tick, advanceMs);
         };
         tick();
+        return true;
     };
 
     // Replay a saved take straight from the recorded performance — its own onsets,
-    // pitches, held lengths and velocities — so the playback is the run you gave.
-    const replay = (take: Take) => {
+    // pitches, held lengths and velocities — so the playback is the run you gave. `onEnd`
+    // and the answer are the ones `start` gives.
+    const replay = (take: Take, onEnd: () => void = () => {}): boolean => {
         const osmd = getOsmd();
         if (!osmd) {
-            return;
+            return false;
         }
         if (activeRef.current) {
             stop();
@@ -319,6 +324,7 @@ export function useListenPlayback({
         const tick = () => {
             if (step >= events.length) {
                 finish();
+                onEnd();
                 return;
             }
             restoreNotes(highlightRef.current);
@@ -343,6 +349,7 @@ export function useListenPlayback({
             chain.push(tick, delay);
         };
         tick();
+        return true;
     };
 
     // Stable entry points over the closures above, which are rebuilt every render so they
@@ -350,8 +357,14 @@ export function useListenPlayback({
     // or the play session's contexts change value on every note.
     const api = useLatest({ active, start, replay, stop });
     const activeNow = useCallback(() => api.current.active(), []);
-    const startAt = useCallback((from: number, at?: number) => api.current.start(from, at), []);
-    const replayTake = useCallback((take: Take) => api.current.replay(take), []);
+    const startAt = useCallback(
+        (from: number, at?: number, onEnd?: () => void) => api.current.start(from, at, onEnd),
+        [],
+    );
+    const replayTake = useCallback(
+        (take: Take, onEnd?: () => void) => api.current.replay(take, onEnd),
+        [],
+    );
     const stopNow = useCallback(() => api.current.stop(), []);
     // The score was redrawn in place under a playback: follow the lit notes to the fresh
     // noteheads, which the redraw restored still lit. Holding the discarded ones would lift
