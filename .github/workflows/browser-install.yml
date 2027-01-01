@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: The Klimpi Authors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Browser install
+# Runs dev/install-browsers.mjs against mirrors that stall on purpose. The locks, sudo and
+# the signal that ends a download exist only on a real runner, so its unit tests cannot
+# show them. It is no gate of Verify: only a change to the script can change its outcome.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - dev/install-browsers.mjs
+      - dev/check-install-browsers.mjs
+      - .github/workflows/browser-install.yml
+permissions:
+  contents: read
+jobs:
+  stall:
+    name: a stalled mirror is left for the next one
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: metio/ci/breto@e86c01cfbd315ad1e1fc460c7e22eed6a37a2269 # 2026.12.27043413
+        with:
+          registries: github:metio/toolchains
+      - run: npm ci
+      - run: node dev/check-install-browsers.mjs stall
+  fail:
+    name: two stalled mirrors end in a readable error
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: metio/ci/breto@e86c01cfbd315ad1e1fc460c7e22eed6a37a2269 # 2026.12.27043413
+        with:
+          registries: github:metio/toolchains
+      - run: npm ci
+      - run: node dev/check-install-browsers.mjs fail
