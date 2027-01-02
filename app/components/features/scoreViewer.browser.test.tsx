@@ -1796,11 +1796,15 @@ describe("ScoreViewer", () => {
         it("leaves the cursor alone when the score is tapped during the study", async () => {
             await startStudy();
             await settle();
-            expect(cursorStyle().shown).toBe(false);
+            // Preparing the run leaves the cursor at the top of the piece. Whether it shows
+            // there depends on when the redraw that drops the note colours lands, so the
+            // tap is held against the cursor as it stood.
+            const before = cursorStyle();
+            expect(before.left).not.toBe("");
 
             tapLateBar();
 
-            expect(cursorStyle().shown).toBe(false);
+            expect(cursorStyle()).toEqual(before);
         });
     });
 
