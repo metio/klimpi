@@ -589,8 +589,9 @@ Play whatever you like — on a MIDI piano, your computer keys, or the on-screen
 keyboard — and you hear every note as Klimpi records it and sketches it onto a staff. The
 playback is exactly what you played; the staff is an approximate sketch, snapped to a
 grid so it reads as notation, with simultaneous notes drawn as chords. Play along to
-the **metronome** with a one-bar count-in for a tidier rhythm, set a **checkpoint** to
-keep the good part and retry the tail, then **share the take by link** or download it
+the **metronome** with a one-bar count-in for a tidier rhythm; the count-in's click ends
+when you leave full screen, and the metronome switch stays as you set it. Set a
+**checkpoint** to keep the good part and retry the tail, then **share the take by link** or download it
 as **MIDI** or **MusicXML**. Knowing a tune you can't yet play up to speed is its own
 problem, so **Write it note by note** turns the keys into pitch names and lets you say how
 long each note lasts — chords are keys pressed together, and there's a rest and an undo.

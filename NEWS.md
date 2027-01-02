@@ -16,6 +16,15 @@ itself after you stopped listening. Now the countdown goes when Listen starts, a
 the next run waits until you press Practice. A tap on the score also leaves your
 place alone while you study it, and while a keep-up run is going.
 
+**Count in starts from silence in Compose.** Press it while your take is playing and
+the playback stops, so the clicks are all you hear. Playing the take back ends the
+count-in's clicks in turn, instead of letting them run on out of step with the music.
+
+**The metronome in Compose stays how you set it.** A count-in used to switch it on,
+and leaving full screen switched it off even when you had turned it on yourself. The
+count-in now brings its own click, which ends with full screen, and a metronome you
+switched on goes on clicking when you leave.
+
 ## 29 December 2026
 
 **Scales, arpeggios and chords show their real grade.** Nearly every one of them said
