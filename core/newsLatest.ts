@@ -29,6 +29,10 @@ export const LATEST_RELEASES: Release[] = [
                 body: "**The metronome in Compose stays how you set it.** A count-in used to switch it on,\nand leaving full screen switched it off even when you had turned it on yourself. The\ncount-in now brings its own click, which ends with full screen, and a metronome you\nswitched on goes on clicking when you leave.",
                 twip: true,
             },
+            {
+                body: "**The rhythm trainer credits your taps in the order you played them.** Two taps near\ntwo close notes could be counted the wrong way round, so the first note read as very\nlate, the second as early, and the tempo graph left that note out. Each tap now\ncounts for the notes in the order you tapped.",
+                twip: true,
+            },
         ],
     },
     {

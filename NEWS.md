@@ -31,6 +31,11 @@ and leaving full screen switched it off even when you had turned it on yourself.
 count-in now brings its own click, which ends with full screen, and a metronome you
 switched on goes on clicking when you leave.
 
+**The rhythm trainer credits your taps in the order you played them.** Two taps near
+two close notes could be counted the wrong way round, so the first note read as very
+late, the second as early, and the tempo graph left that note out. Each tap now
+counts for the notes in the order you tapped.
+
 ## 29 December 2026
 
 **Scales, arpeggios and chords show their real grade.** Nearly every one of them said

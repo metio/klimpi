@@ -44,6 +44,14 @@ describe("grading a tapped rhythm", () => {
         expect(verdict.hits[0]).toBeNull();
     });
 
+    it("credits taps to notes in the order they were played", () => {
+        // Nearest-first alone gives the second tap to the first note and the first tap to
+        // the second, so the report reads one note as very late and the next as early.
+        const verdict = gradeRhythm([0, 250], [200, 400]);
+        expect(verdict.hits.map((hit) => hit?.deltaMs)).toEqual([200, 150]);
+        expect(verdict).toMatchObject({ missed: 0, extra: 0 });
+    });
+
     it("keeps the sign of the error, so early and late are told apart", () => {
         const verdict = gradeRhythm([BEAT], [BEAT - 40]);
         expect(verdict.hits[0]?.deltaMs).toBe(-40);
