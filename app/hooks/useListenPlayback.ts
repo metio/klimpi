@@ -192,6 +192,8 @@ export function useListenPlayback({
             step = 0;
         }
         cursor.show();
+        // A tick reads the cursor off osmd, never the one held above: a re-render between
+        // ticks replaces the object, and the old one draws nothing.
         const tick = () => {
             const range = loop();
             // Past the loop's last bar (or the score's end while looping), jump back
@@ -212,7 +214,7 @@ export function useListenPlayback({
                     return;
                 }
                 onLap();
-                seekToBar(cursor, range.from);
+                seekToBar(osmd.cursor, range.from);
                 step = lapStart;
             } else if (step >= steps.length) {
                 finish();
@@ -247,12 +249,13 @@ export function useListenPlayback({
             // ticks leaves it at the top; a cursor found somewhere other than this step's
             // own position is put there first, so the highlight and the trail stay on the
             // notes that are sounding.
+            const { iterator } = osmd.cursor;
             if (
-                cursor.iterator.EndReached ||
-                cursor.iterator.CurrentMeasureIndex !== current.measureIndex ||
-                Math.abs((cursor.iterator.currentTimeStamp?.RealValue ?? 0) - current.whole) > 1e-6
+                iterator.EndReached ||
+                iterator.CurrentMeasureIndex !== current.measureIndex ||
+                Math.abs((iterator.currentTimeStamp?.RealValue ?? 0) - current.whole) > 1e-6
             ) {
-                seekToOrdinal(cursor, current.position);
+                seekToOrdinal(osmd.cursor, current.position);
             }
             highlightRef.current = highlightCursorNotes(osmd, WINDOW_COLOR);
             // How each note sounds: its written length and touch at this position's tempo,
@@ -276,7 +279,7 @@ export function useListenPlayback({
                 echoNote(note.pitch, velocity, durationSeconds * 1000);
             }
             if (current.advancesCursor) {
-                cursor.next();
+                osmd.cursor.next();
             }
             step += 1;
             centerCursor();
@@ -299,9 +302,8 @@ export function useListenPlayback({
         }
         activeRef.current = true;
         modeRef.current = "replay";
-        const cursor: Cursor = osmd.cursor;
-        cursor.reset();
-        cursor.show();
+        osmd.cursor.reset();
+        osmd.cursor.show();
         const events = toReplayEvents(take.composition);
         let step = 0;
         const tick = () => {
@@ -322,8 +324,8 @@ export function useListenPlayback({
             }
             // Advance the visual cursor alongside the audio; when the score runs out
             // before the take does, the audio simply plays on to the end.
-            if (!cursor.iterator.EndReached) {
-                cursor.next();
+            if (!osmd.cursor.iterator.EndReached) {
+                osmd.cursor.next();
                 centerCursor();
             }
             const next = events[step + 1];

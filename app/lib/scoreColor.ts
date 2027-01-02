@@ -3,7 +3,7 @@
 
 import type { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { type Hand, isPracticedHand } from "../../core/matcher";
-import { cursorOrdinal, seekToOrdinal } from "./scoreCursor";
+import { cursorOrdinal, seekToOrdinal, withCursorKept } from "./scoreCursor";
 import { playOrder, readParts, readScoreExpression } from "./scoreExpression";
 import { type MeasureBox, PLAYED_COLOR, SELECT_COLOR } from "../../core/scoreCanvas";
 
@@ -366,45 +366,57 @@ export function clearHalosWithin(osmd: OpenSheetMusicDisplay, span: RepeatSpan):
 const SPAN_EPSILON = 1e-6;
 
 // The rendered box of each measure, in the SVG's coordinate space, unioned over its notes
-// and rests. Walks the cursor (leaving it reset+hidden), reading each glyph group's client
-// rect and folding it into that measure's bounds — measured once per render and reused for
-// both the selection overlay and click hit-testing.
+// and rests. Walks the cursor, reading each glyph group's client rect and folding it into
+// that measure's bounds — measured once per render and reused for both the selection overlay
+// and click hit-testing.
+//
+// The cursor is left where it stood, and shown if it was: OSMD re-renders itself on a resize,
+// so this measures under a run or Listen, or over a bar the player tapped to start from.
 export function collectMeasureBoxes(osmd: OpenSheetMusicDisplay, svg: SVGSVGElement): MeasureBox[] {
     const { rect: svgRect, sx, sy } = svgScale(svg);
     const bounds = new Map<number, { minX: number; minY: number; maxX: number; maxY: number }>();
+    const cursor = osmd.cursor;
+    const wasHidden = cursor.hidden;
     // Walking the cursor would otherwise make OSMD scroll the staff to follow it — an
-    // unwanted jump on every render just to measure. Suspend the follow for the walk.
+    // unwanted jump on every render just to measure. Suspend the follow until the cursor is
+    // back, and hide it meanwhile: a hidden cursor moves nothing on the page as it walks.
     const follow = osmd.FollowCursor;
     osmd.FollowCursor = false;
-    osmd.cursor.show();
-    osmd.cursor.reset();
-    while (!osmd.cursor.iterator.EndReached) {
-        const measure = osmd.cursor.iterator.CurrentMeasureIndex;
-        for (const gNote of osmd.cursor.GNotesUnderCursor()) {
-            const element = svgOf(gNote);
-            if (!element) {
-                continue;
+    cursor.hide();
+    try {
+        withCursorKept(cursor, () => {
+            cursor.reset();
+            while (!cursor.iterator.EndReached) {
+                const measure = cursor.iterator.CurrentMeasureIndex;
+                for (const gNote of cursor.GNotesUnderCursor()) {
+                    const element = svgOf(gNote);
+                    if (!element) {
+                        continue;
+                    }
+                    const box = element.getBoundingClientRect();
+                    const x1 = (box.left - svgRect.left) * sx;
+                    const y1 = (box.top - svgRect.top) * sy;
+                    const x2 = (box.right - svgRect.left) * sx;
+                    const y2 = (box.bottom - svgRect.top) * sy;
+                    const bound = bounds.get(measure);
+                    if (!bound) {
+                        bounds.set(measure, { minX: x1, minY: y1, maxX: x2, maxY: y2 });
+                    } else {
+                        bound.minX = Math.min(bound.minX, x1);
+                        bound.minY = Math.min(bound.minY, y1);
+                        bound.maxX = Math.max(bound.maxX, x2);
+                        bound.maxY = Math.max(bound.maxY, y2);
+                    }
+                }
+                cursor.next();
             }
-            const box = element.getBoundingClientRect();
-            const x1 = (box.left - svgRect.left) * sx;
-            const y1 = (box.top - svgRect.top) * sy;
-            const x2 = (box.right - svgRect.left) * sx;
-            const y2 = (box.bottom - svgRect.top) * sy;
-            const bound = bounds.get(measure);
-            if (!bound) {
-                bounds.set(measure, { minX: x1, minY: y1, maxX: x2, maxY: y2 });
-            } else {
-                bound.minX = Math.min(bound.minX, x1);
-                bound.minY = Math.min(bound.minY, y1);
-                bound.maxX = Math.max(bound.maxX, x2);
-                bound.maxY = Math.max(bound.maxY, y2);
-            }
+        });
+    } finally {
+        if (!wasHidden) {
+            cursor.show();
         }
-        osmd.cursor.next();
+        osmd.FollowCursor = follow;
     }
-    osmd.cursor.reset();
-    osmd.cursor.hide();
-    osmd.FollowCursor = follow;
     return [...bounds.entries()].map(([measure, b]) => ({
         measure,
         x: b.minX,

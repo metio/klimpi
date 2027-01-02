@@ -18,6 +18,10 @@ export const LATEST_RELEASES: Release[] = [
                 twip: true,
             },
             {
+                body: "**The cursor stays with you when the page changes shape.** Turning your phone,\nscrolling until the browser bar folds away, or switching the finger numbers or note\ncolours in the middle of a run could make the cursor vanish or jump back to the\nstart. It now stays on the note you had reached, in Practice, Keep up and Listen\nalike, and a bar you tapped to start from stays chosen.",
+                twip: true,
+            },
+            {
                 body: "**Count in starts from silence in Compose.** Press it while your take is playing and\nthe playback stops, so the clicks are all you hear. Playing the take back ends the\ncount-in's clicks in turn, instead of letting them run on out of step with the music.",
                 twip: true,
             },
