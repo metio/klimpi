@@ -95,7 +95,7 @@ export default function Settings() {
     // What the keys call a note, which decides whether a letter choice means anything.
     const naming = namingOf(prefs);
     const synth = useSynth();
-    const { support: midiSupport, micStatus, keyLights, devices } = useMidiConnection();
+    const { support: midiSupport, mic, keyLights, devices } = useMidiConnection();
     const { hash } = useLocation();
 
     // The index lists what the page shows: a panel hidden for want of a browser API is
@@ -107,7 +107,7 @@ export default function Settings() {
                 ...(midiSupport === "unsupported"
                     ? []
                     : [{ anchor: "midi", title: m.settings_connect_midi() }]),
-                ...(micStatus === "unsupported" ? [] : [{ anchor: "mic", title: m.mic_heading() }]),
+                ...(mic.kind === "unsupported" ? [] : [{ anchor: "mic", title: m.mic_heading() }]),
                 { anchor: "keys", title: m.settings_keyboard() },
                 { anchor: "sound", title: m.settings_sound() },
             ],
@@ -199,7 +199,7 @@ export default function Settings() {
 
                     {/* No microphone API (very old browsers, some webviews) means nothing
                 to listen with, so the whole panel is hidden. */}
-                    {micStatus !== "unsupported" && (
+                    {mic.kind !== "unsupported" && (
                         <SettingsSection
                             anchor="mic"
                             title={m.mic_heading()}

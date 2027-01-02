@@ -14,6 +14,10 @@ export const LATEST_RELEASES: Release[] = [
         label: null,
         entries: [
             {
+                body: "**Tuning to your piano gives the microphone back.** If Klimpi was already listening\nwhen you started the tune-up, it went deaf once you finished or cancelled; it now\npicks up where it was, with the new tuning. The Stop button beside it, which left the\ntune-up waiting forever, rests until you're through. And if the microphone is\nunplugged, Klimpi says so instead of looking as if it still hears you.",
+                twip: true,
+            },
+            {
                 body: "**Listen takes over from a sight-read's study time.** Pressing Listen while the\ncountdown ran played the piece with the countdown still up, and a run could begin by\nitself after you stopped listening. Now the countdown goes when Listen starts, and\nthe next run waits until you press Practice. A tap on the score also leaves your\nplace alone while you study it, and while a keep-up run is going.",
                 twip: true,
             },

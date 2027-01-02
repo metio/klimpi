@@ -726,6 +726,7 @@ where even that is refused, it says so rather than claiming nothing changed.
   guided wizard listens to your room, asks you to play middle C, then a soft and a
   firm note, and remembers a tuning for that device — its noise floor, octave and
   loudness — so soft notes aren't missed and a quiet or bright piano still reads true.
+  If Klimpi was listening before the tune-up, it goes back to listening afterwards.
 - **With your computer keyboard** — the bottom letter row plays the left hand
   (`Z X C V B N M` the white keys, `S D G H J` the black) and the top row the
   right hand an octave up (`Q W E R T Y U` white, `2 3 5 6 7` black), each a full
