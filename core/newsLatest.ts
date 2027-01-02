@@ -17,6 +17,14 @@ export const LATEST_RELEASES: Release[] = [
                 body: "**Listen takes over from a sight-read's study time.** Pressing Listen while the\ncountdown ran played the piece with the countdown still up, and a run could begin by\nitself after you stopped listening. Now the countdown goes when Listen starts, and\nthe next run waits until you press Practice. A tap on the score also leaves your\nplace alone while you study it, and while a keep-up run is going.",
                 twip: true,
             },
+            {
+                body: "**Count in starts from silence in Compose.** Press it while your take is playing and\nthe playback stops, so the clicks are all you hear. Playing the take back ends the\ncount-in's clicks in turn, instead of letting them run on out of step with the music.",
+                twip: true,
+            },
+            {
+                body: "**The metronome in Compose stays how you set it.** A count-in used to switch it on,\nand leaving full screen switched it off even when you had turned it on yourself. The\ncount-in now brings its own click, which ends with full screen, and a metronome you\nswitched on keeps its beat throughout.",
+                twip: true,
+            },
         ],
     },
     {

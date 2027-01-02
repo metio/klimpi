@@ -10,7 +10,6 @@ import { type AppServices, ServicesProvider } from "../contexts/services";
 import { fakeAudioEngine } from "../adapters/fakeAudioEngine";
 import { m } from "../paraglide/messages.js";
 import { baseLocale, overwriteGetLocale } from "../paraglide/runtime.js";
-import { switchOn } from "../testing/controls";
 import Compose from "./compose";
 
 let mounted: HTMLElement[] = [];
@@ -346,17 +345,25 @@ describe("Compose", () => {
     });
 
     it("silences the recording metronome when leaving full screen", async () => {
-        mount();
+        const audio = fakeAudioEngine();
+        audio.now = () => performance.now() / 1000;
+        mount({ ...midiFake, audio });
         // Count in drops into full screen and, after one bar, leaves the
         // metronome clicking for the recording.
         fireEvent.click(screen.getByRole("button", { name: "Count in" }));
-        await waitFor(() => expect(switchOn(m.compose_metronome_label)).toBe(true), {
+        expect(screen.getByRole("button", { name: /Counting in/ })).toBeTruthy();
+        await screen.findByRole("button", { name: "Count in" }, { timeout: 5000 });
+        const counted = audio.clicks.length;
+        await waitFor(() => expect(audio.clicks.length).toBeGreaterThan(counted), {
             timeout: 5000,
         });
 
         // Stepping back out must end the click too, not leave it ticking at rest.
         fireEvent.click(screen.getByRole("button", { name: "Exit full screen" }));
-        await waitFor(() => expect(switchOn(m.compose_metronome_label)).toBe(false));
+        const left = audio.clicks.length;
+        // Longer than a beat at the page's opening tempo, so a click still running shows.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 1500)));
+        expect(audio.clicks).toHaveLength(left);
     });
 
     it("cancels a pending count-in when the take is cleared", async () => {

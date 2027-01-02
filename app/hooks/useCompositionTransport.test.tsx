@@ -134,6 +134,43 @@ describe("useCompositionTransport", () => {
         expect(onDownbeat).not.toHaveBeenCalled();
     });
 
+    it("stops the playback when a count-in starts during it", () => {
+        const { result, audio, onDownbeat } = harness(NOTES);
+        act(() => result.current.play());
+        act(() => vi.advanceTimersByTime(0));
+        const owner = audio.strikes[0]?.owner;
+        const before = audio.strikesSilenced.length;
+        act(() => result.current.countIn());
+        expect(audio.strikesSilenced.slice(before)).toEqual([owner]);
+        expect(result.current.playing).toBe(false);
+        expect(result.current.countingIn).toBe(true);
+        act(() => vi.runAllTimers());
+        expect(audio.strikes.map((strike) => strike.note)).toEqual([60]);
+        expect(onDownbeat).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops a pending count-in when the take is played", () => {
+        const { result, onDownbeat } = harness(NOTES);
+        act(() => result.current.countIn());
+        act(() => result.current.play());
+        expect(result.current.countingIn).toBe(false);
+        expect(result.current.playing).toBe(true);
+        act(() => vi.runAllTimers());
+        expect(onDownbeat).not.toHaveBeenCalled();
+    });
+
+    it("clicks on past the downbeat through a rewind, until a stop", () => {
+        const { result } = harness(NOTES);
+        act(() => result.current.countIn());
+        act(() => vi.runAllTimers());
+        expect(result.current.countingIn).toBe(false);
+        expect(result.current.clicking).toBe(true);
+        act(() => result.current.rewind());
+        expect(result.current.clicking).toBe(true);
+        act(() => result.current.stop());
+        expect(result.current.clicking).toBe(false);
+    });
+
     it("cancels everything on unmount", () => {
         const { result, unmount, onDownbeat, audio } = harness(NOTES);
         act(() => result.current.play());

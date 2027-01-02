@@ -105,24 +105,15 @@ export default function Compose() {
         notes,
         tempo,
         beatsPerBar,
-        // The count-in's downbeat anchors the recording clock and leaves the
-        // metronome running, so what's played next sits on the grid.
-        onDownbeat: (now) => {
-            recorder.anchorAt(now);
-            setMetronomeOn(true);
-        },
+        // The count-in's downbeat anchors the recording clock to the click that runs on
+        // past it, so what's played next sits on the grid.
+        onDownbeat: recorder.anchorAt,
     });
 
-    // Click through the count-in and, once armed, through the take, so the player stays
-    // in time and the captured onsets line up with the grid the staff is drawn on.
-    useMetronome(
-        metronomeOn || transport.countingIn,
-        tempo,
-        beatsPerBar,
-        1,
-        true,
-        transport.anchor,
-    );
+    // Click through the count-in and on through the take, so the player stays in time and
+    // the captured onsets line up with the grid the staff is drawn on — and whenever the
+    // player's own switch is on, which a count-in neither sets nor clears.
+    useMetronome(metronomeOn || transport.clicking, tempo, beatsPerBar, 1, true, transport.anchor);
 
     // A shared composition arrives as ?c=<code>; load it once so it can be viewed,
     // played, extended, re-exported and re-shared.
@@ -185,14 +176,14 @@ export default function Compose() {
     // on-screen keys live; the stage's ✕ (or Esc) steps back out.
     const stageRef = useRef<HTMLElement>(null);
     const { fullscreen, enter: enterFullscreen, exit: exitFullscreen } = useFullscreen(stageRef);
-    // Stepping out of full screen stops playback, any armed count-in and the
-    // recording metronome, the way leaving the play surface ends a run — but only
-    // on the transition, so playing the take back at rest is untouched.
+    // Stepping out of full screen stops playback, a pending count-in and the click one
+    // left running, the way leaving the play surface ends a run — but only on the
+    // transition, so playing the take back at rest is untouched. A metronome the player
+    // switched on is theirs and goes on clicking.
     const wasFullscreen = useRef(false);
     useEffect(() => {
         if (wasFullscreen.current && !fullscreen) {
             transport.stop();
-            setMetronomeOn(false);
         }
         wasFullscreen.current = fullscreen;
     }, [fullscreen, transport.stop]);
@@ -242,11 +233,11 @@ export default function Compose() {
                         onStop={transport.stop}
                         onSetCheckpoint={recorder.setCheckpointNow}
                         onResetToCheckpoint={() => {
-                            transport.stop();
+                            transport.rewind();
                             recorder.resetToCheckpoint();
                         }}
                         onClear={() => {
-                            transport.stop();
+                            transport.rewind();
                             recorder.clear();
                         }}
                     />
