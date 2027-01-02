@@ -87,7 +87,7 @@ export function RunSetup() {
         trainerTarget,
         transpose,
     } = usePlaySetup();
-    const { loop, matcher } = usePlayRun();
+    const { loop, owner } = usePlayRun();
     // Derived from the aid prefs, never stored — the same single source of truth the
     // skill-level control reads, so the panel can never disagree with the picker above it.
     const { prefs } = usePrefs();
@@ -121,7 +121,7 @@ export function RunSetup() {
                                     label: handLabel[option],
                                 }))}
                                 help={m.hand_caption()}
-                                disabled={matcher.practicing}
+                                disabled={owner.kind === "practising"}
                             />
                         )}
                         {/* One control for the pace, where there used to be two writing the

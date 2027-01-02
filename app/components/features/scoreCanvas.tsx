@@ -19,7 +19,7 @@ export function ScoreCanvas() {
     const { compact, containerRef, fingerStrip, fullscreen, hideKeyboard, setHideKeyboard } =
         usePlayShell();
     const { aids, setNoteHints, sightRead } = usePlaySetup();
-    const { keepUp, listenPlayback, loop, matcher } = usePlayRun();
+    const { keepUp, loop, matcher, owner } = usePlayRun();
     const prefsStore = usePrefsStore();
     // In the notes-highway reading mode, a tall highway covers the staff — OSMD stays
     // mounted and rendered underneath (the cursor keeps walking it), so the staff is
@@ -102,7 +102,7 @@ export function ScoreCanvas() {
                             // Only the tempo-locked play-along has a clock. Self-paced
                             // practice waits for the player, and a picture that fell
                             // anyway would leave them behind their own notes.
-                            advanceMs={keepUp.running ? keepUp.stepMs : null}
+                            advanceMs={owner.kind === "keepingUp" ? keepUp.stepMs : null}
                         />
                     </div>
                 </div>
@@ -172,10 +172,7 @@ export function ScoreCanvas() {
                     highwayActive
                         ? "no-scrollbar pointer-events-none absolute inset-x-3 top-3 h-px overflow-hidden opacity-0"
                         : `no-scrollbar overflow-auto ${
-                              ready &&
-                              measureCount > 1 &&
-                              !listenPlayback.playing &&
-                              !matcher.practicing
+                              ready && measureCount > 1 && owner.kind === "idle"
                                   ? "cursor-pointer"
                                   : ""
                           } ${slotSize}`

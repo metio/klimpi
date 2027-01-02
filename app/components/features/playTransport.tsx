@@ -13,6 +13,7 @@ import { CloseIcon, FingersIcon, PlayIcon, RotateIcon, SpeakerIcon, StopIcon } f
 import { FullScreen, Show } from "./conditional";
 import { usePlayPiece, usePlayShell, usePlaySetup, usePlayRun } from "./playSession";
 import { TEMPO_MIN } from "../../../core/playback";
+import { isPlayback } from "../../../core/surfaceOwner";
 
 // The play controls. Full screen keeps only what you reach for WHILE playing — Listen,
 // Practice/Stop, progress, restart, tempo, and the fingering-editor workspace. Settings
@@ -23,17 +24,12 @@ import { TEMPO_MIN } from "../../../core/playback";
 export function PlayTransport() {
     const { ready } = usePlayPiece();
     const { fingerStrip, leadAction, leavePlaySurface, setFingerStrip } = usePlayShell();
-    const { enforceTempo, lockTempo, setTempo, sightRead, tempo } = usePlaySetup();
-    const {
-        keepUp,
-        listen,
-        listenPlayback,
-        matcher,
-        playAlong,
-        practice,
-        restartListen,
-        stopPractice,
-    } = usePlayRun();
+    const { enforceTempo, lockTempo, setTempo, tempo } = usePlaySetup();
+    const { keepUp, listen, matcher, owner, playAlong, practice, restartListen, stop } =
+        usePlayRun();
+    const playing = isPlayback(owner);
+    const practising = owner.kind === "practising";
+    const keepingUp = owner.kind === "keepingUp";
 
     // Listen appears twice, and means slightly different things in the two places. In the
     // full-screen bar it is the transport control beside Practice. On the resting page it
@@ -49,11 +45,11 @@ export function PlayTransport() {
     const listenButton = (onStage: boolean) => (
         <Button
             variant="secondary"
-            disabled={!ready || keepUp.running}
-            aria-pressed={listenPlayback.playing}
-            onClick={() => (listenPlayback.playing ? listenPlayback.stop() : listen(onStage))}
+            disabled={!ready || keepingUp}
+            aria-pressed={playing}
+            onClick={() => (playing ? stop() : listen(onStage))}
         >
-            {listenPlayback.playing ? <StopIcon /> : <SpeakerIcon />}
+            {playing ? <StopIcon /> : <SpeakerIcon />}
             {m.action_listen()}
         </Button>
     );
@@ -63,20 +59,15 @@ export function PlayTransport() {
     // A sight-read's study countdown is part of the run: the piece is up, the clock is
     // going, and the only thing the player can want from this button is out. So it reads
     // as running and cancels, rather than offering to start a run that is already coming.
-    const studying = sightRead.countdown !== null;
-    const practiceRunning = matcher.practicing || keepUp.running || studying;
+    const practiceRunning = practising || keepingUp || owner.kind === "studying";
     const practiceButton = (
         <Button
             variant="primary"
             disabled={!ready}
             aria-pressed={practiceRunning}
             onClick={() => {
-                if (studying) {
-                    sightRead.cancel();
-                } else if (matcher.practicing) {
-                    stopPractice();
-                } else if (keepUp.running) {
-                    keepUp.stop();
+                if (practiceRunning) {
+                    stop();
                 } else if (enforceTempo) {
                     playAlong();
                 } else {
@@ -97,21 +88,21 @@ export function PlayTransport() {
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                     {listenButton(true)}
                     {practiceButton}
-                    <Show when={matcher.practicing}>
+                    <Show when={practising}>
                         <span className="text-sm tabular-nums text-muted">
                             {matcher.done}/{matcher.total}
                         </span>
                     </Show>
-                    <Show when={keepUp.running}>
+                    <Show when={keepingUp}>
                         <span className="text-sm tabular-nums text-muted">
                             {keepUp.progress.inTime}/{keepUp.progress.done}
                         </span>
                     </Show>
                     {/* Restart from the first note — a fresh practice run, or Listen
                     taken back to the top. */}
-                    <Show when={matcher.practicing || listenPlayback.playing}>
+                    <Show when={practising || playing}>
                         <IconButton
-                            onClick={() => (matcher.practicing ? practice(false) : restartListen())}
+                            onClick={() => (practising ? practice(false) : restartListen())}
                             label={m.action_restart()}
                         >
                             <RotateIcon />

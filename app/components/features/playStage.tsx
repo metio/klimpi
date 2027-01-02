@@ -30,7 +30,8 @@ export function PlayStage() {
         rotateDismissed,
     } = usePlayShell();
     const { aids } = usePlaySetup();
-    const { connected, ghostRace, hintNotes, holds, listenPlayback, matcher } = usePlayRun();
+    const { connected, ghostRace, hintNotes, holds, listenPlayback, matcher, owner } = usePlayRun();
+    const practising = owner.kind === "practising";
 
     // A stable handle to the rendered score SVG, so the strip's heat effect only
     // repaints when the render actually changes, not on every stage re-render.
@@ -40,7 +41,7 @@ export function PlayStage() {
     }, [containerRef]);
 
     return (
-        <Show when={matcher.practicing || fullscreen}>
+        <Show when={practising || fullscreen}>
             <div className={`space-y-2 ${fullscreen ? "shrink-0" : ""}`}>
                 {/* Full screen keeps only the score and the keys; its progress count
                 rides in the top bar, so this full-width status row is dropped. */}
@@ -54,7 +55,7 @@ export function PlayStage() {
                 {/* The race track rides along in full screen too — a thin bar below
                 the score — so racing a ghost survives the move to always-full-screen
                 play; without it the race would be invisible whenever you play. */}
-                <Show when={matcher.practicing && ghostRace.ghost}>
+                <Show when={practising && ghostRace.ghost}>
                     <GhostTrack
                         you={matcher.done}
                         ghost={ghostRace.ghostDone}

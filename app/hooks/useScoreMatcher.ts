@@ -431,7 +431,6 @@ export function useScoreMatcher(
         forgiving?: boolean;
     } = {},
 ) {
-    const [practicing, setPracticing] = useState(false);
     const [expected, setExpected] = useState<number[]>([]);
     // The next few positions to play, for the notes-highway look-ahead — updated
     // wherever `expected` is, so the two never drift.
@@ -453,7 +452,11 @@ export function useScoreMatcher(
     const [bar, setBar] = useState(0);
     const stateRef = useRef<MatcherState | null>(null);
     const wrongSeq = useRef(0);
+    // Whether a run is matching notes, so a key or a lookahead finds it or does not. Who
+    // holds the play surface is not asked here.
     const practicingRef = useRef(false);
+    // Whom to tell that the run in progress came to its end.
+    const onEndRef = useRef<() => void>(() => {});
     const optionsRef = useLatest(options);
     // The tempo is fixed for the duration of a run so that every note's notated
     // time uses one scale. Reading the live tempo instead would let a mid-run
@@ -489,7 +492,6 @@ export function useScoreMatcher(
     const stop = useCallback(() => {
         practicingRef.current = false;
         getOsmd()?.cursor?.hide();
-        setPracticing(false);
     }, [getOsmd]);
 
     // Forget that the last run finished. Stopping leaves the completion standing, since a
@@ -589,14 +591,17 @@ export function useScoreMatcher(
         // plays only that section and laps it until stopped. `fromOrdinal` is the cursor
         // position the resume point was read at, which names the pass through a repeat
         // that a printed onset cannot; without it the first pass printed there is taken.
+        // `onEnd` is told when the run clears its last position, never when it is stopped.
+        // Returns whether there was anything to play.
         (
             fromWhole = 0,
             loop: { from: number; to: number } | null = null,
             fromOrdinal: number | null = null,
-        ) => {
+            onEnd: () => void = () => {},
+        ): boolean => {
             const osmd = getOsmd();
             if (!osmd) {
-                return;
+                return false;
             }
             const hand = optionsRef.current.hand ?? "both";
             const all = collectMatchSteps(osmd, hand, optionsRef.current.marks);
@@ -626,7 +631,7 @@ export function useScoreMatcher(
             // UI at 0/0 forever, since completion is only reached by clearing a position.
             if (steps.length === 0) {
                 osmd.cursor.hide();
-                return;
+                return false;
             }
             const state = startMatch(steps);
             stateRef.current = state;
@@ -645,6 +650,7 @@ export function useScoreMatcher(
                 NOMINAL_BPM;
             runHandRef.current = hand;
             practicingRef.current = true;
+            onEndRef.current = onEnd;
             publish(state);
             setTotal(steps.length);
             setDone(0);
@@ -653,7 +659,7 @@ export function useScoreMatcher(
             setMissedHere(false);
             setComplete(false);
             setRange(stepRange(steps));
-            setPracticing(true);
+            return true;
         },
         [getOsmd, publish],
     );
@@ -769,14 +775,13 @@ export function useScoreMatcher(
                 osmd.cursor.hide();
                 practicingRef.current = false;
                 setComplete(true);
-                setPracticing(false);
+                onEndRef.current();
             }
         },
         [getOsmd, dialRatio, publish],
     );
 
     return {
-        practicing,
         expected,
         upcoming,
         done,

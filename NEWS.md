@@ -8,6 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 Klimpi has no version numbers and no release days — every change goes live the moment
 it's ready. This is what's changed, newest first, in plain terms.
 
+## 2 January 2027
+
+**Listen takes over from a sight-read's study time.** Pressing Listen while the
+countdown ran played the piece with the countdown still up, and a run could begin by
+itself after you stopped listening. Now the countdown goes when Listen starts, and
+the next run waits until you press Practice. A tap on the score also leaves your
+place alone while you study it, and while a keep-up run is going.
+
 ## 29 December 2026
 
 **Scales, arpeggios and chords show their real grade.** Nearly every one of them said

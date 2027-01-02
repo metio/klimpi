@@ -28,12 +28,9 @@ function harness({ playing = true }: { playing?: boolean } = {}) {
     const options: EndRunOptions = {
         active: true,
         stillPlaying: () => stillPlaying,
-        stopListen: step("stopListen"),
         gradeOwedRun: step("gradeOwedRun"),
         saveOwedTake: step("saveOwedTake"),
-        stopKeepUp: step("stopKeepUp"),
-        stopSelfPaced: ringing("stopSelfPaced"),
-        cancelPendingStart: step("cancelPendingStart"),
+        release: ringing("release"),
         restoreScore: step("restoreScore"),
         silence: ringing("silence"),
     };
@@ -59,34 +56,22 @@ describe("useEndRun", () => {
         const { end, order } = harness();
         end();
         expect(order).toEqual([
-            "stopListen",
             // Grading first: the take reads the grade at save time, so a run still
             // owed one has to earn it before the take is written.
             "gradeOwedRun",
             "saveOwedTake",
-            "stopKeepUp",
-            "stopSelfPaced",
-            "cancelPendingStart",
+            "release",
             "restoreScore",
             "silence",
         ]);
     });
 
-    it("takes the owed recording before stopping the self-paced run", () => {
-        // The deferred save waits on the run being complete, and stopping the matcher
-        // clears exactly that — so a player who stepped out still holding the final
-        // note would lose the recording if these two swapped.
+    it("takes the owed recording before the surface is released", () => {
+        // The deferred save waits for the last key to come up, so a player who stepped out
+        // still holding the final note would lose the recording if these two swapped.
         const { end, order } = harness();
         end();
-        expect(order.indexOf("saveOwedTake")).toBeLessThan(order.indexOf("stopSelfPaced"));
-    });
-
-    it("cancels a start that is already on its way", () => {
-        // A sight-read counts down before its run begins; nothing else here stops it,
-        // so it would otherwise resolve onto a surface the player had left.
-        const { end, order } = harness();
-        end();
-        expect(order).toContain("cancelPendingStart");
+        expect(order.indexOf("saveOwedTake")).toBeLessThan(order.indexOf("release"));
     });
 
     it("ends the run once, not on every later render", () => {
@@ -94,7 +79,7 @@ describe("useEndRun", () => {
         end();
         end();
         end();
-        expect(order.filter((name) => name === "stopSelfPaced")).toHaveLength(1);
+        expect(order.filter((name) => name === "release")).toHaveLength(1);
     });
 
     it("ends it again when a new run is left in turn", () => {
@@ -102,7 +87,7 @@ describe("useEndRun", () => {
         end();
         rerender({ ...options, active: true });
         end();
-        expect(order.filter((name) => name === "stopSelfPaced")).toHaveLength(2);
+        expect(order.filter((name) => name === "release")).toHaveLength(2);
     });
 
     it("silences the audio engine on unmount", () => {
@@ -117,17 +102,17 @@ describe("useEndRun", () => {
     it("cuts everything off when something was still playing", () => {
         const { end, rang } = harness({ playing: true });
         end();
-        expect(rang).toEqual({ stopSelfPaced: false, silence: false });
+        expect(rang).toEqual({ release: false, silence: false });
     });
 
     it("lets the last notes ring when the run had played to its end", () => {
         const { end, rang } = harness({ playing: false });
         end();
-        expect(rang).toEqual({ stopSelfPaced: true, silence: true });
+        expect(rang).toEqual({ release: true, silence: true });
     });
 
     it("asks what was playing before stopping any of it", () => {
-        // Stopping Listen first makes "still playing" false; read after it, every
+        // The release makes "still playing" false; read after it, every
         // interrupted run would pass for one that had finished.
         const { end, rang } = harness({ playing: true });
         end();

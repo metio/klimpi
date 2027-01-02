@@ -12,13 +12,12 @@ import { useEffect, useRef } from "react";
 //
 // The sequence is not arbitrary, and two steps in it are load-bearing:
 //
-//   - The owed take is saved BEFORE the matcher stops. The deferred save waits on the
-//     run being complete, and stopping the matcher clears exactly that — so a player
-//     who stepped out while still holding the final note would lose the recording if
-//     these two swapped.
-//   - A start already on its way is cancelled. A sight-read counts down before its run
-//     begins, and nothing else here would stop it: the countdown would resolve onto a
-//     surface the player had left, start the run, and go on ticking on screen.
+//   - The owed grade and take are settled BEFORE the surface is released. Both wait for
+//     the last key to come up, so a player who stepped out while still holding the final
+//     note would lose the recording if these swapped.
+//   - The release takes the surface from whoever holds it, a sight-read's study included.
+//     Its countdown would otherwise run out on a surface the player had left, and start
+//     the run there.
 //
 // The rest is tidying that has no order of its own — put the score back the way a
 // resting page expects it, and let nothing keep sounding that was cut off.
@@ -36,17 +35,14 @@ export type EndRunOptions = {
     // Whether a run, a play-along or Listen was still under way. Read before anything
     // below stops them, which is what makes it false.
     stillPlaying: () => boolean;
-    stopListen: () => void;
-    // Take the recording if one is still owed. Runs before stopMatcher.
     // Grade a finished run that is still waiting for the player to let go. Without it, a
     // run whose last chord is held while the player walks away would never be graded.
     gradeOwedRun: () => void;
+    // Take the recording if one is still owed.
     saveOwedTake: () => void;
-    stopKeepUp: () => void;
-    // `ringOut` when the run reached its end: its other hand's last notes are the piece.
-    stopSelfPaced: (options: { ringOut: boolean }) => void;
-    // Drop any claim to start a run, and stop whatever is counting down toward one.
-    cancelPendingStart: () => void;
+    // Stop whatever holds the surface. `ringOut` when the run reached its end: its other
+    // hand's last notes are the piece.
+    release: (options: { ringOut: boolean }) => void;
     // Put back whatever the run hid: blanked noteheads, vanished bars.
     restoreScore: () => void;
     // Silence the guide voices and anything still lit on a connected instrument, and,
@@ -64,14 +60,11 @@ export function useEndRun(options: EndRunOptions): void {
         }
         const o = latest.current;
         const ringOut = !o.stillPlaying();
-        o.stopListen();
         // Before the take: a run left with a key still down has not been graded yet, and
         // the take reads the grade at save time.
         o.gradeOwedRun();
         o.saveOwedTake();
-        o.stopKeepUp();
-        o.stopSelfPaced({ ringOut });
-        o.cancelPendingStart();
+        o.release({ ringOut });
         o.restoreScore();
         o.silence({ ringOut });
     }, [options.active]);
