@@ -23,7 +23,7 @@ count-in's clicks in turn, instead of letting them run on out of step with the m
 **The metronome in Compose stays how you set it.** A count-in used to switch it on,
 and leaving full screen switched it off even when you had turned it on yourself. The
 count-in now brings its own click, which ends with full screen, and a metronome you
-switched on keeps its beat throughout.
+switched on goes on clicking when you leave.
 
 ## 29 December 2026
 

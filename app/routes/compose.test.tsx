@@ -106,9 +106,32 @@ describe("the compose transport", () => {
         press(m.compose_reset_checkpoint_at({ count: 6 }));
         expect(clicksDuring(audio, 2_000)).toBeGreaterThan(0);
 
+        // Clearing starts the take over, and is asked for twice.
+        press(m.compose_clear());
+        press(m.compose_clear_confirm());
+        expect(clicksDuring(audio, 2_000)).toBeGreaterThan(0);
+
         press(m.action_exit_fullscreen());
         expect(clicksDuring(audio, 2_000)).toBe(0);
         expect(switchOn(m.compose_metronome_label)).toBe(false);
+    });
+
+    it("records from the count-in's downbeat", () => {
+        const audio = mount();
+        press(m.compose_clear());
+        press(m.compose_clear_confirm());
+        press(m.compose_count_in());
+        // The downbeat falls 2100 ms after the press, so this note lands 400 ms into the take.
+        pass(PAST_THE_DOWNBEAT_MS);
+        act(() => window.__klimpi?.play(72));
+        pass(100);
+        act(() => window.__klimpi?.release(72));
+
+        press(m.compose_play());
+        pass(350);
+        expect(audio.strikes).toHaveLength(0);
+        pass(100);
+        expect(audio.strikes.map((strike) => strike.note)).toEqual([72]);
     });
 
     it("ends the count-in's click when the take is played", () => {

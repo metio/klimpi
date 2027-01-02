@@ -3,8 +3,8 @@
 
 // The compose page's transport: what the page is doing with time. It counts a player in,
 // keeps the click going for them to record to, or plays the take back, and never two of
-// those at once. Every transition returns a new state, so which one wins is decided here
-// and testable without a clock.
+// those at once. Every transition is a pure function of the state and the event, so which
+// one wins is decided here and testable without a clock.
 
 // `in-time` is the stretch after a count-in's downbeat: its click runs on for the player
 // to record to. Recording itself is no phase, because capture is always on.

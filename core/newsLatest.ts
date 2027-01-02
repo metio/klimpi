@@ -22,7 +22,7 @@ export const LATEST_RELEASES: Release[] = [
                 twip: true,
             },
             {
-                body: "**The metronome in Compose stays how you set it.** A count-in used to switch it on,\nand leaving full screen switched it off even when you had turned it on yourself. The\ncount-in now brings its own click, which ends with full screen, and a metronome you\nswitched on keeps its beat throughout.",
+                body: "**The metronome in Compose stays how you set it.** A count-in used to switch it on,\nand leaving full screen switched it off even when you had turned it on yourself. The\ncount-in now brings its own click, which ends with full screen, and a metronome you\nswitched on goes on clicking when you leave.",
                 twip: true,
             },
         ],
