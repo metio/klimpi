@@ -42,7 +42,9 @@ export function micPitch(scheduler: Scheduler): PitchInput {
     // What the newest start() came to, or "idle" once a stop() called it off. A superseded
     // request answers with this rather than with anything of its own: the generation
     // counter alone cannot tell a stop from a newer start, and the newer start may yet be
-    // refused, so only its own outcome says whether anybody holds the microphone.
+    // refused, so only its own outcome says whether anybody holds the microphone. That
+    // makes it true of the device and not of the caller's request: a caller that has to
+    // know whose microphone it is ignores the answer of a start that is not its newest.
     let latest: Promise<PitchStartResult> = Promise.resolve("idle");
 
     const stop = () => {
@@ -104,10 +106,9 @@ export function micPitch(scheduler: Scheduler): PitchInput {
 
         // Something happened while this one awaited the device. Either way the stream
         // just granted belongs to nobody, so its track is stopped here rather than
-        // adopted — the difference is only what to tell the caller, and the caller
-        // applies results in the order they settle, so this answer is the one the panel
-        // is left showing. It is the newest start's own outcome: listening if that one
-        // opened the microphone, its refusal or error if it did not, idle after a stop.
+        // adopted — the difference is only what to tell the caller. The answer is the
+        // newest start's own outcome: listening if that one opened the microphone, its
+        // refusal or error if it did not, idle after a stop.
         if (myGeneration !== generation) {
             for (const track of acquired.getTracks()) {
                 track.stop();
@@ -126,6 +127,19 @@ export function micPitch(scheduler: Scheduler): PitchInput {
             // Adopt the stream before anything can throw, so a failure below is torn
             // down by stop() rather than leaking the freshly-granted microphone track.
             stream = acquired;
+            // A track ends by itself when the device is unplugged or the permission
+            // revoked. Stopping one fires no event by the specification, and the
+            // generation check covers a browser that fires it all the same.
+            const ended = () => {
+                if (myGeneration !== generation) {
+                    return;
+                }
+                stop();
+                options?.onEnded?.();
+            };
+            for (const track of stream.getTracks()) {
+                track.addEventListener("ended", ended, { once: true });
+            }
             if (!Ctor) {
                 throw new Error("no AudioContext");
             }

@@ -59,11 +59,22 @@ describe("micPitch", () => {
 // only the capture and the FFT are stand-ins; the detector and the tracker
 // are the shipped ones.
 function stubMic(hz: number, sampleRate = 48_000) {
-    const track = { stop: vi.fn() };
-    const stream = { getTracks: () => [track] };
+    // Each stream gets a track of its own, as the browser grants them: an
+    // EventTarget, so a test ends one by dispatching the browser's own event.
+    const tracks: (EventTarget & { stop: ReturnType<typeof vi.fn> })[] = [];
+    const grantTrack = () => {
+        const track = Object.assign(new EventTarget(), { stop: vi.fn() });
+        tracks.push(track);
+        return track;
+    };
     const closed = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", {
-        mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+        mediaDevices: {
+            getUserMedia: vi.fn(async () => {
+                const track = grantTrack();
+                return { getTracks: () => [track] };
+            }),
+        },
     });
     vi.stubGlobal(
         "AudioContext",
@@ -86,7 +97,11 @@ function stubMic(hz: number, sampleRate = 48_000) {
             }
         },
     );
-    return { track, closed };
+    return {
+        trackAt: (index: number) => tracks[index]!,
+        endTrack: (index: number) => tracks[index]!.dispatchEvent(new Event("ended")),
+        closed,
+    };
 }
 
 describe("micPitch's sampling loop", () => {
@@ -118,14 +133,14 @@ describe("micPitch's sampling loop", () => {
     it("releases the mic and its frame on stop, so no indicator lingers", async () => {
         const scheduler = fakeScheduler();
         const input = micPitch(scheduler);
-        const { track, closed } = stubMic(440);
+        const { trackAt, closed } = stubMic(440);
 
         await input.start(() => {});
         scheduler.runFrames();
         input.stop();
 
         expect(scheduler.pending().frames).toBe(0);
-        expect(track.stop).toHaveBeenCalled();
+        expect(trackAt(0).stop).toHaveBeenCalled();
         expect(closed).toHaveBeenCalled();
     });
 
@@ -141,6 +156,59 @@ describe("micPitch's sampling loop", () => {
 
         expect(await micPitch(scheduler).start(() => {})).toBe("denied");
         expect(scheduler.pending().frames).toBe(0);
+    });
+});
+
+describe("a capture that ends by itself", () => {
+    it("releases everything, lets the held note go, and says so once", async () => {
+        const scheduler = fakeScheduler();
+        const input = micPitch(scheduler);
+        const { trackAt, endTrack, closed } = stubMic(440);
+        const told: string[] = [];
+        await input.start((event) => told.push(event.kind), {
+            onEnded: () => told.push(`ended with ${scheduler.pending().frames} frames`),
+        });
+        // Enough frames of a steady tone for the tracker to settle on a note.
+        for (let i = 0; i < 10; i++) {
+            scheduler.runFrames();
+        }
+        expect(told).toEqual(["on"]);
+
+        endTrack(0);
+        endTrack(0);
+
+        // The release comes first, so whoever hears of the end finds nothing still held.
+        expect(told).toEqual(["on", "off", "ended with 0 frames"]);
+        expect(trackAt(0).stop).toHaveBeenCalled();
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing about a track that ends after stop()", async () => {
+        const input = micPitch(fakeScheduler());
+        const { endTrack } = stubMic(440);
+        const onEnded = vi.fn();
+        await input.start(() => {}, { onEnded });
+        input.stop();
+        endTrack(0);
+        expect(onEnded).not.toHaveBeenCalled();
+    });
+
+    it("says nothing about an older track, and leaves the newer capture running", async () => {
+        const scheduler = fakeScheduler();
+        const input = micPitch(scheduler);
+        const { trackAt, endTrack } = stubMic(440);
+        const older = vi.fn();
+        const newer = vi.fn();
+        await input.start(() => {}, { onEnded: older });
+        await input.start(() => {}, { onEnded: newer });
+
+        endTrack(0);
+
+        expect(older).not.toHaveBeenCalled();
+        expect(newer).not.toHaveBeenCalled();
+        expect(trackAt(1).stop).not.toHaveBeenCalled();
+        expect(scheduler.pending().frames).toBe(1);
+        input.stop();
     });
 });
 
@@ -165,7 +233,11 @@ describe("a start called off before the device arrives", () => {
         vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
         const grant = () => {
             for (const resolve of waiting.splice(0)) {
-                const track = { stop: vi.fn(), kind: "audio" } as unknown as MediaStreamTrack;
+                const track = {
+                    stop: vi.fn(),
+                    addEventListener: () => {},
+                    kind: "audio",
+                } as unknown as MediaStreamTrack;
                 tracks.push(track);
                 resolve({ getTracks: () => [track] } as unknown as MediaStream);
             }
@@ -211,14 +283,14 @@ describe("a start called off before the device arrives", () => {
         const started = pitch.start(() => {});
         pitch.stop();
         grant();
-        // The panel reads this straight into its status; "listening" would leave it
-        // claiming a microphone that has been released.
+        // "listening" would claim a microphone that has been released.
         expect(await started).toBe("idle");
     });
 
     it("still says listening when a newer start took over", async () => {
         // A supersede is the other reason a pending request finds itself unwanted, and it
-        // wants the opposite answer: somebody IS listening, just not this call.
+        // wants the opposite answer: somebody IS listening, just not this call. Whose
+        // microphone it is, the caller knows from which of its starts is the newest.
         stubAudioContext();
         const { grant, trackAt } = pendingPermission();
         const pitch = micPitch(fakeScheduler());
@@ -232,8 +304,7 @@ describe("a start called off before the device arrives", () => {
 
     it("reports the newer start's refusal, not listening, when the newer one is refused", async () => {
         // The older request is granted after the newer one was refused. It releases its own
-        // track, so nobody holds the microphone — and the panel applies results in the order
-        // they settle, so whatever the older start says is what the player is left reading.
+        // track, so nobody holds the microphone, and "listening" from either would be untrue.
         const settle: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[] = [];
         const getUserMedia = vi.fn(
             () =>

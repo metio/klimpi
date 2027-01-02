@@ -10,6 +10,12 @@ it's ready. This is what's changed, newest first, in plain terms.
 
 ## 2 January 2027
 
+**Tuning to your piano gives the microphone back.** If Klimpi was already listening
+when you started the tune-up, it went deaf once you finished or cancelled; it now
+picks up where it was, with the new tuning. The Stop button beside it, which left the
+tune-up waiting forever, rests until you're through. And if the microphone is
+unplugged, Klimpi says so instead of looking as if it still hears you.
+
 **Listen takes over from a sight-read's study time.** Pressing Listen while the
 countdown ran played the piece with the countdown still up, and a run could begin by
 itself after you stopped listening. Now the countdown goes when Listen starts, and

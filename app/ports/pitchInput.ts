@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { CalibrationSample } from "../../core/micCalibration";
+import type { MicStartResult } from "../../core/microphone";
 import type { MicCalibration, PitchEvent } from "../../core/pitch";
 
 // The microphone seam: everything that hears the room lives behind this port,
@@ -11,7 +12,7 @@ import type { MicCalibration, PitchEvent } from "../../core/pitch";
 // "idle" is a start that was called off before the device arrived: the player closed the
 // panel or navigated away while the browser was still asking. Nothing failed and nothing
 // is listening, and saying either would be untrue.
-export type PitchStartResult = "listening" | "denied" | "error" | "idle";
+export type PitchStartResult = MicStartResult;
 
 export type PitchStartOptions = {
     // The player's tuning, threaded into the live detector so notes and their
@@ -23,6 +24,10 @@ export type PitchStartOptions = {
     // here; normal play leaves it unset. Calibrating a different chain than the
     // one that plays would be worthless, so there is deliberately one graph.
     onSample?: (sample: CalibrationSample) => void;
+    // The capture was listening and ended by itself: the microphone was unplugged, or its
+    // permission revoked. Called at most once, after everything has been released, and
+    // never on account of stop() or a newer start().
+    onEnded?: () => void;
 };
 
 export interface PitchInput {

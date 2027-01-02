@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: The Klimpi Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useReducer } from "react";
 import {
     beginCalibration,
     type CalibrationSample,
+    type CalibrationState,
     type CalibrationStep,
     deriveCalibration,
     heardNote,
@@ -13,7 +14,10 @@ import {
     stepProgress,
     stepReady,
 } from "../../../core/micCalibration";
+import { calibrationHolds } from "../../../core/microphone";
+import { useLatest } from "../../hooks/useLatest";
 import { useNoteNaming } from "../../hooks/useNoteNaming";
+import { MIC_FAILURE_MESSAGE } from "../../lib/micFailureMessage";
 import { pitchName } from "../../lib/noteNames";
 import { useMidiConnection } from "../../contexts/midi";
 import { useScheduler } from "../../contexts/services";
@@ -47,77 +51,94 @@ const STEP_MESSAGE: Record<CalibrationStep, () => string> = {
     done: m.mic_calibrate_done,
 };
 
+const PANEL =
+    "space-y-4 rounded-xl border border-accent-line bg-accent-surface/60 p-4 dark:bg-accent-surface/40";
+
+// Where the panel is. `done` holds no microphone: the run let go of it as it finished.
+type Wizard =
+    | { kind: "closed" }
+    | { kind: "running"; run: CalibrationState }
+    // `kept` is the write's verdict, so the panel says "saved" only when it is.
+    | { kind: "done"; kept: boolean };
+
+type WizardEvent =
+    | { kind: "begin" }
+    | { kind: "sample"; sample: CalibrationSample }
+    | { kind: "advanced" }
+    | { kind: "finished"; kept: boolean }
+    | { kind: "closed" };
+
+function stepWizard(state: Wizard, event: WizardEvent): Wizard {
+    switch (event.kind) {
+        case "begin":
+            return { kind: "running", run: beginCalibration(TARGET_NOTE) };
+        case "sample":
+            return state.kind === "running"
+                ? { kind: "running", run: observe(state.run, event.sample) }
+                : state;
+        case "advanced":
+            return state.kind === "running" ? { kind: "running", run: nextStep(state.run) } : state;
+        case "finished":
+            return state.kind === "running" ? { kind: "done", kept: event.kept } : state;
+        case "closed":
+            return { kind: "closed" };
+    }
+}
+
 export function MicCalibrationWizard() {
-    const { micStatus, startCalibration, stopMic } = useMidiConnection();
+    const { mic, startCalibration, leaveCalibration } = useMidiConnection();
     const { prefs, update } = usePrefs();
     const scheduler = useScheduler();
     const naming = useNoteNaming();
-    const [open, setOpen] = useState(false);
-    const [state, setState] = useState(() => beginCalibration(TARGET_NOTE));
-    const [saved, setSaved] = useState(false);
-    // The calibration write's verdict, so the done panel says "saved" only when it is.
-    const [kept, setKept] = useState(false);
-
-    // Every heard frame folds into the current step; a functional update keeps it
-    // correct however fast the frames arrive.
-    const onSample = useCallback(
-        (sample: CalibrationSample) => setState((current) => observe(current, sample)),
-        [],
-    );
+    const [wizard, dispatch] = useReducer(stepWizard, { kind: "closed" });
 
     const begin = () => {
-        setState(beginCalibration(TARGET_NOTE));
-        setSaved(false);
-        setOpen(true);
-        startCalibration(onSample);
+        dispatch({ kind: "begin" });
+        startCalibration((sample) => dispatch({ kind: "sample", sample }));
     };
 
-    const close = useCallback(() => {
-        stopMic();
-        setOpen(false);
-    }, [stopMic]);
+    const cancel = () => {
+        dispatch({ kind: "closed" });
+        leaveCalibration();
+    };
 
-    // Release the microphone if the panel unmounts mid-run (navigating away) — and only
-    // then. The microphone is shared: a player who pressed Listen on this page and leaves
-    // it without ever opening the wizard is still listening, and the wizard has nothing
-    // of theirs to release. Read through a ref so the cleanup sees the run state at
-    // unmount rather than the one it closed over at mount.
-    const openRef = useRef(false);
-    openRef.current = open;
-    useEffect(
-        () => () => {
-            if (openRef.current) {
-                stopMic();
-            }
-        },
-        [stopMic],
-    );
+    // Let go of the microphone if the panel unmounts mid-run (navigating away). A capture
+    // that is not calibration's is left alone by leaveCalibration itself.
+    useEffect(() => leaveCalibration, [leaveCalibration]);
 
     // Hand off to the next step once the current one has heard enough, after a
-    // short dwell so the confirmation is visible.
-    const ready = open && stepReady(state);
+    // short dwell so the confirmation is visible. Only while the microphone is there: a
+    // capture that went away ends the run where it stands.
+    const ready = wizard.kind === "running" && mic.kind === "calibrating" && stepReady(wizard.run);
+    const advance = useLatest(() => {
+        if (wizard.kind !== "running") {
+            return;
+        }
+        if (nextStep(wizard.run).step !== "done") {
+            dispatch({ kind: "advanced" });
+            return;
+        }
+        // Saved before the microphone is let go, so that live listening comes back with
+        // the new tuning.
+        const kept = update({ micCalibration: deriveCalibration(wizard.run) });
+        leaveCalibration();
+        dispatch({ kind: "finished", kept });
+    });
     useEffect(() => {
         if (!ready) {
             return;
         }
-        const id = scheduler.after(DWELL_MS, () => setState((current) => nextStep(current)));
+        const id = scheduler.after(DWELL_MS, () => advance.current());
         return () => scheduler.cancel(id);
         // `ready` alone drives this: it dips to false at every step change (the new
         // step's collector starts empty), so a fresh step always re-arms the dwell.
     }, [ready, scheduler]);
 
-    // At the end, derive and persist the calibration once, then release the mic.
-    useEffect(() => {
-        if (open && state.step === "done" && !saved) {
-            setKept(update({ micCalibration: deriveCalibration(state) }));
-            stopMic();
-            setSaved(true);
-        }
-    }, [open, state, saved, update, stopMic]);
-
     const calibrated = prefs.micCalibration !== null;
 
-    if (!open) {
+    // A run whose microphone went to somebody else has nothing left to measure with, so
+    // the way in is offered again.
+    if (wizard.kind === "closed" || (wizard.kind === "running" && !calibrationHolds(mic))) {
         return (
             <div className="space-y-2">
                 <Button variant={calibrated ? "secondary" : "primary"} onClick={begin}>
@@ -128,69 +149,78 @@ export function MicCalibrationWizard() {
         );
     }
 
-    const failed = micStatus === "denied" || micStatus === "error";
-    const done = state.step === "done";
-    const stepIndex = STEPS.indexOf(state.step);
-    const heard = heardNote(state);
-
-    return (
-        <div className="space-y-4 rounded-xl border border-accent-line bg-accent-surface/60 p-4 dark:bg-accent-surface/40">
-            {failed ? (
-                <div className="space-y-3">
-                    <p className="text-sm text-body" role="status">
-                        {micStatus === "denied" ? m.mic_denied() : m.mic_error()}
-                    </p>
-                    <Button variant="secondary" onClick={close}>
-                        {m.mic_calibrate_cancel()}
-                    </Button>
-                </div>
-            ) : done ? (
+    if (wizard.kind === "done") {
+        return (
+            <div className={PANEL}>
                 <div className="space-y-3 text-center">
                     <p className="text-lg font-semibold text-ink">{m.mic_calibrate_done()}</p>
                     <p className="text-sm text-muted">
-                        {kept ? m.mic_calibrate_saved() : m.mic_calibrate_not_saved()}
+                        {wizard.kept ? m.mic_calibrate_saved() : m.mic_calibrate_not_saved()}
                     </p>
-                    <Button variant="primary" onClick={close}>
+                    <Button variant="primary" onClick={() => dispatch({ kind: "closed" })}>
                         {m.mic_calibrate_finish()}
                     </Button>
                 </div>
-            ) : (
+            </div>
+        );
+    }
+
+    if (mic.kind === "failed") {
+        return (
+            <div className={PANEL}>
                 <div className="space-y-3">
-                    <p className="text-xs font-medium uppercase tracking-wide text-accent-strong">
-                        {m.mic_calibrate_step({ current: stepIndex + 1, total: STEPS.length })}
+                    <p className="text-sm text-body" role="status">
+                        {MIC_FAILURE_MESSAGE[mic.reason]()}
                     </p>
-                    <p className="text-base text-ink" role="status" aria-live="polite">
-                        {STEP_MESSAGE[state.step]()}
-                    </p>
-                    {state.step === "note" && (
-                        <div className="flex items-center gap-3">
-                            <span className="rounded-md bg-raised px-3 py-1.5 font-mono text-lg font-semibold text-accent-deep shadow-sm">
-                                {pitchName(TARGET_NOTE, naming)}
-                            </span>
-                            {heard !== null && (
-                                <span className="text-sm font-medium text-success">
-                                    {m.mic_calibrate_heard()}
-                                </span>
-                            )}
-                        </div>
-                    )}
-                    <div
-                        className="h-2 overflow-hidden rounded-full bg-accent-fill"
-                        role="progressbar"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={Math.round(stepProgress(state) * 100)}
-                    >
-                        <div
-                            className="h-full rounded-full bg-accent transition-[width]"
-                            style={{ width: `${Math.round(stepProgress(state) * 100)}%` }}
-                        />
-                    </div>
-                    <Button variant="ghost" onClick={close}>
+                    <Button variant="secondary" onClick={cancel}>
                         {m.mic_calibrate_cancel()}
                     </Button>
                 </div>
-            )}
+            </div>
+        );
+    }
+
+    const { run } = wizard;
+    const stepIndex = STEPS.indexOf(run.step);
+    const heard = heardNote(run);
+
+    return (
+        <div className={PANEL}>
+            <div className="space-y-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-accent-strong">
+                    {m.mic_calibrate_step({ current: stepIndex + 1, total: STEPS.length })}
+                </p>
+                <p className="text-base text-ink" role="status" aria-live="polite">
+                    {STEP_MESSAGE[run.step]()}
+                </p>
+                {run.step === "note" && (
+                    <div className="flex items-center gap-3">
+                        <span className="rounded-md bg-raised px-3 py-1.5 font-mono text-lg font-semibold text-accent-deep shadow-sm">
+                            {pitchName(TARGET_NOTE, naming)}
+                        </span>
+                        {heard !== null && (
+                            <span className="text-sm font-medium text-success">
+                                {m.mic_calibrate_heard()}
+                            </span>
+                        )}
+                    </div>
+                )}
+                <div
+                    className="h-2 overflow-hidden rounded-full bg-accent-fill"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(stepProgress(run) * 100)}
+                >
+                    <div
+                        className="h-full rounded-full bg-accent transition-[width]"
+                        style={{ width: `${Math.round(stepProgress(run) * 100)}%` }}
+                    />
+                </div>
+                <Button variant="ghost" onClick={cancel}>
+                    {m.mic_calibrate_cancel()}
+                </Button>
+            </div>
         </div>
     );
 }

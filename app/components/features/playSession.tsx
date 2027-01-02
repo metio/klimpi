@@ -593,8 +593,8 @@ function usePlaySessionValue({
     // their real piano, so echoing the note back through the synth only doubles
     // the sound and feeds the app's own output into the mic. (The session already
     // subscribes to this context via useMidiConnected, so reading it is free.)
-    const { micStatus, pedalHeld, echoNote, silenceEcho, keyLights } = useMidiConnection();
-    const micListening = micStatus === "listening";
+    const { mic, pedalHeld, echoNote, silenceEcho, keyLights } = useMidiConnection();
+    const micListening = mic.kind === "live";
 
     // The self-paced duet: sound the sitting-out hand as you play. Off in keep-up,
     // where the tempo-locked run plays the other hand on its own clock instead.
